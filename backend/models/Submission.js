@@ -93,6 +93,15 @@ const submissionSchema = new mongoose.Schema({
     default: null,
     trim: true
   },
+  isDemo: {
+    type: Boolean,
+    default: false
+  },
+  demoScenarioId: {
+    type: String,
+    default: null,
+    trim: true
+  },
   createdAt: {
     type: Date,
     default: Date.now

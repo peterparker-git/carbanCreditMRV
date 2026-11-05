@@ -1,0 +1,397 @@
+import React, { useState, useEffect } from 'react';
+import { useAuth } from '../context/AuthContext.jsx';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+
+export default function AdminDashboard() {
+  const { authFetch } = useAuth();
+
+  // Admin Projects State (all projects)
+  const [adminProjects, setAdminProjects] = useState([]);
+  const [adminLoading, setAdminLoading] = useState(false);
+  const [adminError, setAdminError] = useState('');
+
+  // Admin Project Creation Form State
+  const [adminForm, setAdminForm] = useState({
+    name: '',
+    description: '',
+    location: '',
+    latitude: '',
+    longitude: '',
+    eligibilityRules: '',
+    requiredEvidence: ''
+  });
+  const [adminSubmitting, setAdminSubmitting] = useState(false);
+  const [adminFormError, setAdminFormError] = useState('');
+  const [adminFormSuccess, setAdminFormSuccess] = useState('');
+
+  // Health State
+  const [healthStatus, setHealthStatus] = useState('idle');
+  const [healthDetails, setHealthDetails] = useState(null);
+
+  // Fetch health
+  const checkHealth = async () => {
+    setHealthStatus('loading');
+    try {
+      const res = await fetch(`${API_BASE_URL}/health`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setHealthDetails(data);
+      setHealthStatus('connected');
+    } catch {
+      setHealthStatus('error');
+    }
+  };
+
+  // Fetch all admin projects (drafts + published + closed)
+  const fetchAdminProjects = async () => {
+    setAdminLoading(true);
+    setAdminError('');
+    try {
+      const res = await authFetch(`${API_BASE_URL}/projects`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to load projects');
+      setAdminProjects(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setAdminError(err.message || 'Failed to load projects');
+    } finally {
+      setAdminLoading(false);
+    }
+  };
+
+  // Admin Project Creation
+  const handleCreateProject = async (statusToSet) => {
+    setAdminFormError('');
+    setAdminFormSuccess('');
+
+    if (!adminForm.name.trim()) {
+      setAdminFormError('Project name is required.');
+      return;
+    }
+    if (!adminForm.location.trim()) {
+      setAdminFormError('Project location is required.');
+      return;
+    }
+
+    setAdminSubmitting(true);
+    try {
+      const payload = {
+        name: adminForm.name.trim(),
+        description: adminForm.description.trim(),
+        location: adminForm.location.trim(),
+        latitude: adminForm.latitude !== '' ? Number(adminForm.latitude) : null,
+        longitude: adminForm.longitude !== '' ? Number(adminForm.longitude) : null,
+        status: statusToSet,
+        eligibilityRules: adminForm.eligibilityRules,
+        requiredEvidence: adminForm.requiredEvidence
+      };
+
+      const res = await authFetch(`${API_BASE_URL}/projects`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to create project');
+
+      setAdminFormSuccess(`Project "${data.name}" created as ${data.status}.`);
+      setAdminForm({
+        name: '',
+        description: '',
+        location: '',
+        latitude: '',
+        longitude: '',
+        eligibilityRules: '',
+        requiredEvidence: ''
+      });
+
+      await fetchAdminProjects();
+    } catch (err) {
+      setAdminFormError(err.message || 'Error creating project');
+    } finally {
+      setAdminSubmitting(false);
+    }
+  };
+
+  // Admin Publishing a Draft Project
+  const handlePublishProject = async (projectId) => {
+    try {
+      const res = await authFetch(`${API_BASE_URL}/projects/${projectId}/publish`, {
+        method: 'PATCH'
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to publish project');
+      await fetchAdminProjects();
+    } catch (err) {
+      alert(`Publishing failed: ${err.message}`);
+    }
+  };
+
+  // Close a project
+  const handleCloseProject = async (projectId) => {
+    try {
+      const res = await authFetch(`${API_BASE_URL}/projects/${projectId}/close`, {
+        method: 'PATCH'
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to close project');
+      await fetchAdminProjects();
+    } catch (err) {
+      alert(`Closing failed: ${err.message}`);
+    }
+  };
+
+  useEffect(() => {
+    checkHealth();
+    fetchAdminProjects();
+  }, []);
+
+  return (
+    <div>
+      {/* Backend & DB Health Bar */}
+      <section className="status-section">
+        <div className="status-row">
+          <span className="status-label">API & Database Connection:</span>
+          {healthStatus === 'loading' && <span className="badge badge-loading">Connecting...</span>}
+          {healthStatus === 'connected' && (
+            <span className="badge badge-connected">
+              ● Connected {healthDetails?.database ? `(DB: ${healthDetails.database})` : ''}
+            </span>
+          )}
+          {healthStatus === 'error' && <span className="badge badge-error">● Error</span>}
+        </div>
+      </section>
+
+      <div className="info-note" style={{ marginBottom: '1.5rem' }}>
+        <strong>Admin Dashboard:</strong> Project folder creation, status management, and publishing controls.
+      </div>
+
+      {/* Admin Project Creation Form */}
+      <section className="section-box">
+        <div className="section-header">
+          <h2 className="section-title">Create Environmental Project Folder</h2>
+        </div>
+
+        <form
+          className="form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleCreateProject('draft');
+          }}
+        >
+          <div className="form-group">
+            <label className="label" htmlFor="admin-name">
+              Project Name <span className="required">*</span>
+            </label>
+            <input
+              id="admin-name"
+              type="text"
+              className="input"
+              placeholder="e.g. Western Ghats Agroforestry Pilot"
+              value={adminForm.name}
+              onChange={(e) => setAdminForm({ ...adminForm, name: e.target.value })}
+              disabled={adminSubmitting}
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="label" htmlFor="admin-desc">Description</label>
+            <textarea
+              id="admin-desc"
+              className="textarea"
+              placeholder="Comprehensive project objectives and land restoration targets..."
+              value={adminForm.description}
+              onChange={(e) => setAdminForm({ ...adminForm, description: e.target.value })}
+              disabled={adminSubmitting}
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="label" htmlFor="admin-loc">
+              Location <span className="required">*</span>
+            </label>
+            <input
+              id="admin-loc"
+              type="text"
+              className="input"
+              placeholder="e.g. Wayanad, Kerala, India"
+              value={adminForm.location}
+              onChange={(e) => setAdminForm({ ...adminForm, location: e.target.value })}
+              disabled={adminSubmitting}
+            />
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label className="label" htmlFor="admin-lat">Latitude (-90 to 90)</label>
+              <input
+                id="admin-lat"
+                type="number"
+                step="any"
+                className="input"
+                placeholder="e.g. 11.6854"
+                value={adminForm.latitude}
+                onChange={(e) => setAdminForm({ ...adminForm, latitude: e.target.value })}
+                disabled={adminSubmitting}
+              />
+            </div>
+            <div className="form-group">
+              <label className="label" htmlFor="admin-lng">Longitude (-180 to 180)</label>
+              <input
+                id="admin-lng"
+                type="number"
+                step="any"
+                className="input"
+                placeholder="e.g. 76.1320"
+                value={adminForm.longitude}
+                onChange={(e) => setAdminForm({ ...adminForm, longitude: e.target.value })}
+                disabled={adminSubmitting}
+              />
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label className="label" htmlFor="admin-eligibility">
+              Eligibility Requirements (One per line)
+            </label>
+            <textarea
+              id="admin-eligibility"
+              className="textarea"
+              placeholder={"e.g.\nLand title or tenure agreement verified\nNative canopy tree planting only"}
+              value={adminForm.eligibilityRules}
+              onChange={(e) => setAdminForm({ ...adminForm, eligibilityRules: e.target.value })}
+              disabled={adminSubmitting}
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="label" htmlFor="admin-evidence">
+              Required Evidence Types (One per line)
+            </label>
+            <textarea
+              id="admin-evidence"
+              className="textarea"
+              placeholder={"e.g.\nGeotagged plantation photos\nSapling purchase and planting receipt"}
+              value={adminForm.requiredEvidence}
+              onChange={(e) => setAdminForm({ ...adminForm, requiredEvidence: e.target.value })}
+              disabled={adminSubmitting}
+            />
+          </div>
+
+          {adminFormError && (
+            <div className="alert-message alert-error">{adminFormError}</div>
+          )}
+          {adminFormSuccess && (
+            <div className="alert-message alert-success">{adminFormSuccess}</div>
+          )}
+
+          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={adminSubmitting}
+              onClick={() => handleCreateProject('draft')}
+            >
+              {adminSubmitting ? 'Saving...' : 'Save as Draft'}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={adminSubmitting}
+              onClick={() => handleCreateProject('published')}
+            >
+              {adminSubmitting ? 'Saving...' : 'Publish Project'}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* All Projects Management (Admin View) */}
+      <section className="section-box">
+        <div className="section-header">
+          <h2 className="section-title">
+            All Project Folders ({adminProjects.length})
+          </h2>
+          <button
+            className="btn btn-secondary btn-small"
+            onClick={fetchAdminProjects}
+            disabled={adminLoading}
+          >
+            {adminLoading ? 'Refreshing...' : 'Refresh List'}
+          </button>
+        </div>
+
+        {adminLoading && (
+          <div className="state-message">Loading all projects...</div>
+        )}
+
+        {adminError && (
+          <div className="alert-message alert-error">{adminError}</div>
+        )}
+
+        {!adminLoading && !adminError && adminProjects.length === 0 && (
+          <div className="state-message">No projects found. Create one above.</div>
+        )}
+
+        {!adminLoading && !adminError && adminProjects.length > 0 && (
+          <div className="projects-list">
+            {adminProjects.map((proj) => (
+              <div key={proj._id} className="project-card">
+                <div className="project-top">
+                  <div>
+                    <h3 className="project-name">{proj.name}</h3>
+                    <div style={{ fontSize: '0.875rem', color: '#94a3b8', marginTop: '0.2rem' }}>
+                      📍 {proj.location}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <span className={`badge badge-${proj.status || 'draft'}`}>
+                      ● {proj.status || 'draft'}
+                    </span>
+                    {proj.status === 'draft' && (
+                      <button
+                        className="btn btn-small"
+                        onClick={() => handlePublishProject(proj._id)}
+                      >
+                        Publish Now
+                      </button>
+                    )}
+                    {(proj.status === 'draft' || proj.status === 'published') && (
+                      <button
+                        className="btn btn-secondary btn-small"
+                        onClick={() => handleCloseProject(proj._id)}
+                      >
+                        Close
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {proj.description && (
+                  <p className="project-desc">{proj.description}</p>
+                )}
+
+                <div className="project-meta">
+                  <span className="meta-item">
+                    <strong>Rules:</strong> {proj.eligibilityRules?.length || 0}
+                  </span>
+                  <span className="meta-item">
+                    <strong>Evidence Types:</strong> {proj.requiredEvidence?.length || 0}
+                  </span>
+                  <span className="meta-item">
+                    <strong>Created:</strong> {new Date(proj.createdAt).toLocaleDateString()}
+                  </span>
+                  <span className="meta-item">
+                    <strong>ID:</strong> {proj._id}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+

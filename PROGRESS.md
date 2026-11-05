@@ -146,6 +146,250 @@ CODE/
 ### Known Issues & Unresolved Items
 - None. Day 5 acceptance criteria are 100% satisfied and verified.
 
-### Next Exact Task (Day 6–7 / Next Milestone)
-- End of Week 1 Milestone: Final application review, bug fixes, edge-case hardening, or preparation for Week 2 (AI classification service integration).
-- Note: Await user instruction before proceeding.
+---
+
+## Session 6: Day 6 — Demo Scenario Buttons
+
+**Date:** 2026-10-15  
+**Milestone:** Day 6 — Demo Scenarios Panel (5 functional scenario buttons, synthetic local evidence assets, duplicate click protection, simulation transparency, and safe demo data cleanup)
+
+### What Works & Verification Results
+- [x] **Synthetic Demo Evidence Assets:**
+  - Generated standalone local PNG assets with clear visual labels and banners: `valid-sapling-proof.png`, `multi-proof-1-soil-prep.png`, `multi-proof-2-planting.png`, `multi-proof-3-canopy.png`, `simulated-boundary-photo.png`, `unclear-glare-evidence.png`, and `invalid-sample-document.txt`.
+  - Stored in `frontend/public/demo-assets/` and `backend/sample_assets/`.
+  - Zero runtime dependence on external URLs or internet connection.
+- [x] **Backend API & Submission Model Extensions:**
+  - `backend/models/Submission.js`: added optional `isDemo` (`Boolean`, default `false`) and `demoScenarioId` (`String`, default `null`).
+  - `backend/server.js`: updated `POST /api/projects/:projectId/submissions` to ingest `isDemo` and `demoScenarioId`.
+  - `backend/server.js`: implemented `DELETE /api/submissions/demo` to delete only submissions with `isDemo: true`, while safely removing associated uploaded evidence files from disk. Real contributor submissions are strictly preserved.
+- [x] **Scenario 1: Valid Evidence Submission:**
+  - Real database record created for published project Cauvery Basin.
+  - Realistic activity description with 1 valid photo attached (`valid-sapling-proof.png`).
+  - Initial `reviewStatus: pending`, `aiStatus: not_started`, `locationCheckStatus: not_checked`.
+- [x] **Scenario 2: Multiple Evidence Photos:**
+  - Real database record created with 3 distinct synthetic photos (`multi-proof-1-soil-prep.png`, `multi-proof-2-planting.png`, `multi-proof-3-canopy.png`).
+  - Upload verified under the 5-photo maximum and 5 MB size limit.
+- [x] **Scenario 3: Outside-Boundary Scenario (Simulated):**
+  - Deliberate outside coordinates (`12.9716, 77.5946 - Bangalore Urban` vs Wayanad/Cauvery reserve).
+  - Explicitly marked as simulated in UI and description; real backend `locationCheckStatus` honestly remains `not_checked` (no fabricated GIS polygon validation claims).
+- [x] **Scenario 4: Unclear Evidence / Field Review:**
+  - Obscured photo simulation (`unclear-glare-evidence.png`).
+  - Created as `pending` with `aiStatus: not_started` (no fake AI predictions invented).
+  - Direct demo action and review dashboard interaction successfully updated status to `field_review` with auditor note and timestamp via `PATCH /api/submissions/:id/review`.
+- [x] **Scenario 5: Invalid Evidence (Backend Validation):**
+  - Transmits unsupported `.txt` document directly to the live upload endpoint.
+  - Real Express & Multer middleware intercepted the file, returned `HTTP 400 Bad Request` (`Unsupported file type: invalid-sample-document.txt. Only JPEG, PNG, and WebP images are allowed.`).
+  - Zero invalid files or records stored in the database.
+- [x] **Duplicate Protection & Concurrency Safety:**
+  - All buttons display loading states and disable during execution.
+  - Pre-flight check detects if a scenario record already exists for the project and warns the user with the existing submission ID rather than creating duplicate records.
+- [x] **NGO Review Dashboard Synchronization:**
+  - Demo scenario submissions immediately appear in the NGO Review Dashboard with distinct badges (`Demo: valid evidence`, `Demo: multiple photos`, `⚠ Simulated Boundary Case`, etc.).
+  - Direct `Inspect in NGO Review Dashboard` buttons provide instant navigation.
+- [x] **Safe Demo Data Cleanup:**
+  - Confirmed deletion dialog before calling `DELETE /api/submissions/demo`.
+  - Cleaned up demo records while verifying all ordinary user submissions remained completely intact.
+- [x] **Build & Automated Testing:**
+  - `vite build` completed in 1.52s with 0 errors.
+  - Live browser subagent completed full end-to-end user flow verification.
+  - Standalone automated test script `node backend/test-day6.js` passed all assertions.
+
+### Project Structure Created / Modified
+```text
+CODE/
+├── DAY1_PROJECT_GUIDE.md     # Multi-week roadmap
+├── PROGRESS.md               # Updated with Session 6 log
+├── README.md                 # Updated with Day 6 Demo Scenarios documentation
+├── backend/
+│   ├── models/
+│   │   └── Submission.js     # Added isDemo and demoScenarioId fields
+│   ├── server.js             # Added demo params to POST submission and DELETE /api/submissions/demo
+│   ├── sample_assets/        # Standalone synthetic evidence images
+│   └── test-day6.js          # Automated end-to-end API test suite
+└── frontend/
+    ├── public/
+    │   └── demo-assets/      # Synthetic test PNGs and invalid text file
+    └── src/
+        ├── App.jsx           # Demo Scenarios panel (Day 6), duplicate prevention, and badges
+        └── index.css         # Styling for demo cards, result banners, and simulation pills
+```
+
+### Constraints Honored
+- No fake AI predictions, fake carbon credit quantities, or fake blockchain transactions created.
+- Zero external image dependencies at runtime (all assets local).
+- Real backend upload validation strictly tested and never bypassed.
+- No polygon validation or geolocation invented; outside-boundary explicitly labelled as simulated.
+- Real contributor submissions preserved intact without any destructive global reset.
+- All Day 1–5 features preserved.
+
+### Known Issues & Unresolved Items
+- None. Day 6 acceptance criteria are 100% satisfied and verified.
+
+### Next Exact Task (Day 7 / Week 2 Milestone)
+- Week 1 milestone wrap-up / review, and transition to Week 2 (AI classification service integration).
+
+---
+
+## Session 7A: Role-Based Authentication & Separate Dashboards
+
+**Date:** 2026-11-05  
+**Milestone:** Day 7A — Role-Based Authentication & Separate Dashboards (User model, JWT login, role-based authorization for ADMIN, NGO, CONTRIBUTOR, separate role dashboards, protected frontend routing, and regression tests)
+
+### Implemented:
+- User model (`backend/models/User.js` with `ADMIN`, `NGO`, `CONTRIBUTOR` roles, email uniqueness, bcrypt password hashing, `comparePassword`, and automatic exclusion of `passwordHash` in JSON representation)
+- JWT login and auth middleware:
+  - `POST /api/auth/register` (public registration strictly creates `CONTRIBUTOR` accounts; privilege escalation blocked)
+  - `POST /api/auth/login` (authenticates credentials, issues signed JWT, returns user info without password hash)
+  - `GET /api/auth/me` (returns currently authenticated user identity)
+  - `authMiddleware` (validates Bearer token, extracts claims, attaches `req.user`)
+  - `requireRole(...roles)` (enforces role-based permissions, returns HTTP 403 Forbidden on violation)
+- Role-based authorization & protected APIs:
+  - `POST /api/projects`, `PATCH /api/projects/:id`, `PATCH /api/projects/:id/publish`, `PATCH /api/projects/:id/close` -> ADMIN required
+  - `POST /api/projects/:projectId/submissions` -> CONTRIBUTOR required
+  - `GET /api/submissions` -> NGO or ADMIN required
+  - `PATCH /api/submissions/:id/review` -> NGO required
+  - `DELETE /api/submissions/demo` -> ADMIN required
+  - Unauthenticated requests rejected with HTTP 401
+  - Unauthorized roles rejected with HTTP 403
+- Demo accounts & seed mechanism:
+  - `backend/seed-users.js` safely creates or updates demo credentials using env variables (`DEMO_ADMIN_PASSWORD`, `DEMO_NGO_PASSWORD`, `DEMO_CONTRIBUTOR_PASSWORD`)
+  - Demo accounts:
+    - Admin: `admin@demo.local` / `admin123`
+    - NGO: `ngo@demo.local` / `ngo123`
+    - Contributor: `contributor@demo.local` / `contributor123`
+- Frontend architecture:
+  - `AuthContext` (`frontend/src/context/AuthContext.jsx`) managing session persistence via `localStorage`, token validation via `/api/auth/me`, and automatic 401 interceptor
+  - `ProtectedRoute` (`frontend/src/components/ProtectedRoute.jsx`) preventing unauthenticated access (redirects to `/login`) and wrong-role access (redirects to the user's appropriate dashboard)
+  - `Navbar` (`frontend/src/components/Navbar.jsx`) displaying user name, role badge, dynamic role-based navigation links, and logout button
+  - `LoginPage` (`frontend/src/pages/LoginPage.jsx`) with clean email/password form, quick one-click demo login buttons for Admin, NGO, and Contributor, and error handling
+  - `AdminDashboard` (`frontend/src/pages/AdminDashboard.jsx`) showing project creation, draft/published/closed statuses, publish/close actions (contributor submissions removed from admin view)
+  - `NgoDashboard` (`frontend/src/pages/NgoDashboard.jsx`) showing submission review queue, status filters, evidence gallery, activity details, and status-aware Review Decision Actions logic:
+    - Status-dependent state machine:
+      - `pending`: Active review buttons displayed (`✓ Approve Submission`, `🔍 Flag for Field Review`, `✕ Reject Submission`).
+      - `field_review`: Targeted audit resolution buttons displayed (`✓ Approve Submission (Audit Satisfied)`, `✕ Reject Submission (Audit Failed)`).
+      - `approved` / `rejected`: Redundant active action buttons are hidden once a decision is recorded; displays a clean finalized status indicator (`✓ Review Completed: Approved` / `✕ Review Completed: Rejected`) with an optional `Modify Decision` toggle button for intentional auditor revisions.
+  - `ContributorDashboard` (`frontend/src/pages/ContributorDashboard.jsx`) showing published projects, eligibility rules, required evidence types, evidence upload form with image previews, and existing project submissions
+  - `DemoScenariosPage` (`frontend/src/pages/DemoScenariosPage.jsx`) preserving all 5 Day 6 demo scenarios (valid evidence, multiple photos, outside boundary simulation, unclear evidence/field review, invalid file validation rejection) with authenticated execution and demo cleanup
+  - Protected frontend routes:
+    - `/login` -> Login page
+    - `/admin`, `/admin/projects`, `/admin/demo` -> Admin Dashboard & Demo scenarios
+    - `/ngo`, `/ngo/submissions` -> NGO Review Dashboard
+    - `/contributor`, `/contributor/projects`, `/contributor/submissions` -> Contributor Dashboard
+
+### Tests:
+- Authentication tests (`backend/test-auth-day7a.js`):
+  - Valid login (Admin, NGO, Contributor) -> 200 OK + JWT + user object (passwordHash excluded)
+  - Wrong password -> 401 Unauthorized
+  - Unknown email -> 401 Unauthorized
+  - Missing token -> 401 Unauthorized
+  - Invalid token -> 401 Unauthorized
+  - Registration role enforcement -> Always creates CONTRIBUTOR (role override attempts ignored)
+- Authorization tests (`backend/test-auth-day7a.js`):
+  - ADMIN endpoint + ADMIN token -> 201 Created
+  - ADMIN endpoint + NGO token -> 403 Forbidden
+  - ADMIN endpoint + CONTRIBUTOR token -> 403 Forbidden
+  - Contributor submission endpoint + CONTRIBUTOR token -> 201 Created
+  - Contributor submission endpoint + NGO token -> 403 Forbidden
+  - NGO review endpoint + NGO token -> 200 OK
+  - NGO review endpoint + CONTRIBUTOR token -> 403 Forbidden
+  - ADMIN demo cleanup + ADMIN token -> 200 OK
+  - ADMIN demo cleanup + CONTRIBUTOR token -> 403 Forbidden
+- Frontend tests:
+  - Route redirection: unauthenticated users redirected to `/login`
+  - Wrong-role URL access redirected to own role dashboard
+  - Direct URL navigation, refresh state preservation, and logout verified
+  - Production build (`npm run build` in `frontend`) passes with 0 errors
+- Existing regression tests:
+  - Updated `backend/test-day6.js` with authenticated demo accounts
+  - All 5 Day 6 scenarios pass with authentic HTTP 201/200/400 responses
+  - Safe demo cleanup removes only demo records; ordinary submissions remain 100% intact
+
+### Known Limitations:
+- Prototype authentication for demonstration purposes (in-memory/DB credentials; no enterprise OAuth/OIDC/SSO provider)
+- No AI image classification model integration yet
+- No blockchain or smart contract token issuance yet
+- No IPFS decentralised storage yet
+- No real GIS polygon validation engine (boundary test is explicitly simulated)
+- No real carbon calculation formula yet
+
+---
+
+## Session 7B: End-to-End, API Endpoint & Regression Hardening
+
+**Date:** 2026-11-05  
+**Milestone:** Day 7B — Complete End-to-End, API Endpoint & Regression Hardening (Comprehensive automated API test suite, 67 validation points, error-handling hardening, state machine testing, and regression verification)
+
+### Implemented:
+- **Comprehensive API Test Suite (`backend/test-day7b-endpoints.js`):**
+  - 67 automated assertions covering authentication, authorization, project management, submissions, review workflows, file validation, demo scenarios, demo cleanup, and HTTP method safety.
+- **E2E Workflow Verification:**
+  - ADMIN: Login &rarr; Create Project (draft) &rarr; Publish Project &rarr; Close Project &rarr; View All Projects.
+  - CONTRIBUTOR: Login &rarr; View Published Projects &rarr; Submit Activity Evidence &rarr; Attach Photos &rarr; Verify Multi-Photo Upload &rarr; View Submissions.
+  - NGO: Login &rarr; View Submissions Queue &rarr; Inspect Evidence Photos &rarr; Flag for Field Review (with note) &rarr; Resolve Field Review &rarr; Approve / Reject Submission.
+- **Review Decision Actions State Machine (`NgoDashboard.jsx`):**
+  - `pending` submissions show actionable decision buttons (`✓ Approve`, `🔍 Flag for Field Review`, `✕ Reject`).
+  - `field_review` submissions show targeted resolution buttons (`✓ Approve (Audit Satisfied)`, `✕ Reject (Audit Failed)`).
+  - `approved` and `rejected` submissions hide active decision buttons and display a locked-in status indicator (`✓ Review Completed: Approved` / `✕ Review Completed: Rejected`) with an optional `Modify Decision` toggle button.
+- **Project Configuration Hardening:**
+  - Added min/max validation (`[-90, 90]` latitude, `[-180, 180]` longitude) in `models/Project.js` and input validation in `PATCH /api/projects/:id`.
+- **Demo Submissions Filter Hardening:**
+  - Updated `DELETE /api/submissions/demo` to delete only actual demo scenario submissions (`isDemo: true` or `demoScenarioId != null`), preventing accidental deletion of real submissions made by authenticated demo accounts.
+- **Resilient Client Error Handling (`AuthContext.jsx`):**
+  - Wrapped `fetch` and `res.json()` in resilient error handlers providing human-readable diagnostics during server outages or proxy disconnections.
+
+### Endpoint Coverage:
+Every backend endpoint was tested against authorized, unauthorized, unauthenticated, and malformed requests:
+
+| Method | Endpoint | Authorization | Test Result |
+|---|---|---|---|
+| `GET` | `/api/health` | Public | **PASS** |
+| `POST` | `/api/auth/register` | Public (Restricted to `CONTRIBUTOR`) | **PASS** |
+| `POST` | `/api/auth/login` | Public | **PASS** |
+| `GET` | `/api/auth/me` | Authenticated (`ADMIN`, `NGO`, `CONTRIBUTOR`) | **PASS** |
+| `GET` | `/api/projects` | Authenticated (`ADMIN`, `NGO`, `CONTRIBUTOR`) | **PASS** |
+| `GET` | `/api/projects/:id` | Authenticated (`ADMIN`, `NGO`, `CONTRIBUTOR`) | **PASS** |
+| `POST` | `/api/projects` | `ADMIN` only | **PASS** |
+| `PATCH` | `/api/projects/:id` | `ADMIN` only | **PASS** |
+| `PATCH` | `/api/projects/:id/publish` | `ADMIN` only | **PASS** |
+| `PATCH` | `/api/projects/:id/close` | `ADMIN` only | **PASS** |
+| `POST` | `/api/projects/:projectId/submissions` | `CONTRIBUTOR` only | **PASS** |
+| `GET` | `/api/projects/:projectId/submissions` | Authenticated (`ADMIN`, `NGO`, `CONTRIBUTOR`) | **PASS** |
+| `GET` | `/api/submissions` | `NGO`, `ADMIN` | **PASS** |
+| `PATCH` | `/api/submissions/:id/review` | `NGO` only | **PASS** |
+| `DELETE` | `/api/submissions/demo` | `ADMIN` only | **PASS** |
+| `GET` | `/uploads/:filename` | Public Static | **PASS** |
+
+### Test Results:
+- **Authentication Tests (`backend/test-auth-day7a.js`):** **PASS** (18/18 checks)
+- **Day 7B Exhaustive Endpoint Suite (`backend/test-day7b-endpoints.js`):** **PASS** (67/67 assertions)
+- **Day 6 Regression Tests (`backend/test-day6.js`):** **PASS** (5/5 scenarios + cleanup + data integrity)
+- **Unified Test Runner (`npm test`):** **PASS** (All 3 suites run cleanly in sequence)
+- **Frontend Production Build (`npm run build` in `frontend`):** **PASS** (0 build errors)
+
+### Bugs Found & Fixed:
+1. **Demo Cleanup Regex Over-Matching:**
+   - **Bug:** `DELETE /api/submissions/demo` was deleting real submissions created by `contributor@demo.local`.
+   - **Cause:** Filter included `{ contributorId: { $regex: /^Demo Contributor/i } }`, which matched the username of the authenticated demo contributor user.
+   - **Fix:** Refined `demoFilter` to strictly match `{ $or: [{ isDemo: true }, { demoScenarioId: { $ne: null } }] }`.
+   - **Verification:** Verified that real submissions submitted by `contributor@demo.local` remain completely preserved while test scenario submissions are properly purged.
+2. **Review Decision Actions Displaying on Finalized Submissions:**
+   - **Bug:** Action buttons (`Approve`, `Flag for Field Review`, `Reject`) remained open even after a submission was approved or rejected.
+   - **Cause:** `NgoDashboard.jsx` rendered decision buttons unconditionally.
+   - **Fix:** Implemented status-aware rendering (`pending` shows action buttons; `field_review` shows resolution buttons; `approved`/`rejected` displays finalized indicator with an optional `Modify Decision` toggle).
+   - **Verification:** Tested in browser; finalized cards now display clean status banners without redundant buttons.
+3. **Missing Validation on Project Update (`PATCH /api/projects/:id`):**
+   - **Bug:** Invalid coordinates (e.g. `latitude: 999`) or empty locations in update requests bypassed validation.
+   - **Cause:** Endpoint directly copied request body fields without range checks.
+   - **Fix:** Added schema-level min/max validators in `Project.js` and route-level validation in `server.js`.
+   - **Verification:** Automated tests verify invalid coordinates return `HTTP 400 Bad Request`.
+
+### Known Limitations:
+- Prototype authentication for demonstration purposes (no external identity provider like OAuth2 / Auth0).
+- No AI image classification model integration yet.
+- No blockchain or smart contract token issuance yet.
+- No IPFS decentralised storage yet.
+- No automated geospatial polygon boundary validation engine yet (simulated boundary test remains honest: `locationCheckStatus: not_checked`).
+- No real carbon calculation formula yet.
+
+
+

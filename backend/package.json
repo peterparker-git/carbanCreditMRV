@@ -6,12 +6,19 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "seed": "node seed-users.js",
+    "test": "node run-suite.js",
+    "test:auth": "node test-auth-day7a.js",
+    "test:day7b": "node test-day7b-endpoints.js",
+    "test:day6": "node test-day6.js"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.11.2",
     "multer": "^2.4.0"
   }

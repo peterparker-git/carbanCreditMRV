@@ -3,10 +3,13 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import multer from 'multer';
+import path from 'path';
 import { connectDB } from './config/db.js';
 import Project from './models/Project.js';
 import Submission from './models/Submission.js';
 import { upload, uploadDir, cleanupFiles } from './middleware/upload.js';
+import { authMiddleware, requireRole } from './middleware/auth.js';
+import authRoutes from './routes/auth.js';
 
 dotenv.config();
 
@@ -33,7 +36,12 @@ const checkDbConnection = (res) => {
   return true;
 };
 
-// GET /api/health - Health check endpoint
+// ========================
+// Auth Routes (public)
+// ========================
+app.use('/api/auth', authRoutes);
+
+// GET /api/health - Health check endpoint (public)
 app.get('/api/health', (req, res) => {
   const isDbConnected = mongoose.connection.readyState === 1;
   res.status(200).json({
@@ -44,8 +52,13 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// ========================
+// Project Routes
+// ========================
+
 // GET /api/projects - Return projects (supports ?status=published or all)
-app.get('/api/projects', async (req, res) => {
+// Authenticated users can view projects. ADMIN sees all, others see published only unless ?status is specified.
+app.get('/api/projects', authMiddleware, async (req, res) => {
   if (!checkDbConnection(res)) return;
 
   try {
@@ -62,8 +75,8 @@ app.get('/api/projects', async (req, res) => {
   }
 });
 
-// GET /api/projects/:id - Get a single project
-app.get('/api/projects/:id', async (req, res) => {
+// GET /api/projects/:id - Get a single project (authenticated)
+app.get('/api/projects/:id', authMiddleware, async (req, res) => {
   if (!checkDbConnection(res)) return;
 
   const { id } = req.params;
@@ -82,8 +95,8 @@ app.get('/api/projects/:id', async (req, res) => {
   }
 });
 
-// POST /api/projects - NGO/admin project creation (draft or published)
-app.post('/api/projects', async (req, res) => {
+// POST /api/projects - Project creation (ADMIN only)
+app.post('/api/projects', authMiddleware, requireRole('ADMIN'), async (req, res) => {
   if (!checkDbConnection(res)) return;
 
   const {
@@ -167,8 +180,100 @@ app.post('/api/projects', async (req, res) => {
   }
 });
 
-// PATCH /api/projects/:id/publish - Publish a project
-app.patch('/api/projects/:id/publish', async (req, res) => {
+// PATCH /api/projects/:id - Edit project configuration (ADMIN only)
+app.patch('/api/projects/:id', authMiddleware, requireRole('ADMIN'), async (req, res) => {
+  if (!checkDbConnection(res)) return;
+
+  const { id } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(400).json({ error: 'Invalid project ID format.' });
+  }
+
+  try {
+    const project = await Project.findById(id);
+    if (!project) {
+      return res.status(404).json({ error: 'Project not found.' });
+    }
+
+    if (req.body.name !== undefined) {
+      if (typeof req.body.name !== 'string' || req.body.name.trim().length < 2) {
+        return res.status(400).json({ error: 'Project name must be at least 2 characters.' });
+      }
+      project.name = req.body.name.trim();
+    }
+
+    if (req.body.location !== undefined) {
+      if (typeof req.body.location !== 'string' || req.body.location.trim().length === 0) {
+        return res.status(400).json({ error: 'Project location cannot be empty.' });
+      }
+      project.location = req.body.location.trim();
+    }
+
+    if (req.body.latitude !== undefined) {
+      if (req.body.latitude !== null && req.body.latitude !== '') {
+        const parsedLat = Number(req.body.latitude);
+        if (Number.isNaN(parsedLat) || parsedLat < -90 || parsedLat > 90) {
+          return res.status(400).json({ error: 'Latitude must be a valid number between -90 and 90.' });
+        }
+        project.latitude = parsedLat;
+      } else {
+        project.latitude = null;
+      }
+    }
+
+    if (req.body.longitude !== undefined) {
+      if (req.body.longitude !== null && req.body.longitude !== '') {
+        const parsedLng = Number(req.body.longitude);
+        if (Number.isNaN(parsedLng) || parsedLng < -180 || parsedLng > 180) {
+          return res.status(400).json({ error: 'Longitude must be a valid number between -180 and 180.' });
+        }
+        project.longitude = parsedLng;
+      } else {
+        project.longitude = null;
+      }
+    }
+
+    if (req.body.description !== undefined) {
+      project.description = typeof req.body.description === 'string' ? req.body.description.trim() : '';
+    }
+
+    if (req.body.eligibilityRules !== undefined) {
+      if (Array.isArray(req.body.eligibilityRules)) {
+        project.eligibilityRules = req.body.eligibilityRules.map((r) => String(r).trim()).filter(Boolean);
+      } else if (typeof req.body.eligibilityRules === 'string') {
+        project.eligibilityRules = req.body.eligibilityRules.split('\n').map((r) => r.trim()).filter(Boolean);
+      }
+    }
+
+    if (req.body.requiredEvidence !== undefined) {
+      if (Array.isArray(req.body.requiredEvidence)) {
+        project.requiredEvidence = req.body.requiredEvidence.map((e) => String(e).trim()).filter(Boolean);
+      } else if (typeof req.body.requiredEvidence === 'string') {
+        project.requiredEvidence = req.body.requiredEvidence.split('\n').map((e) => e.trim()).filter(Boolean);
+      }
+    }
+
+    if (req.body.boundary !== undefined) {
+      project.boundary = req.body.boundary && req.body.boundary.type === 'Polygon' ? req.body.boundary : undefined;
+    }
+
+    if (req.body.boundaryVersion !== undefined) {
+      project.boundaryVersion = typeof req.body.boundaryVersion === 'number' ? req.body.boundaryVersion : project.boundaryVersion;
+    }
+
+    const updated = await project.save();
+    res.status(200).json(updated);
+  } catch (error) {
+    if (error.name === 'ValidationError') {
+      const messages = Object.values(error.errors).map((e) => e.message);
+      return res.status(400).json({ error: messages.join(', ') });
+    }
+    res.status(500).json({ error: 'Failed to update project.' });
+  }
+});
+
+// PATCH /api/projects/:id/publish - Publish a project (ADMIN only)
+app.patch('/api/projects/:id/publish', authMiddleware, requireRole('ADMIN'), async (req, res) => {
   if (!checkDbConnection(res)) return;
 
   const { id } = req.params;
@@ -190,6 +295,33 @@ app.patch('/api/projects/:id/publish', async (req, res) => {
   }
 });
 
+// PATCH /api/projects/:id/close - Close a project (ADMIN only)
+app.patch('/api/projects/:id/close', authMiddleware, requireRole('ADMIN'), async (req, res) => {
+  if (!checkDbConnection(res)) return;
+
+  const { id } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(400).json({ error: 'Invalid project ID format.' });
+  }
+
+  try {
+    const project = await Project.findById(id);
+    if (!project) {
+      return res.status(404).json({ error: 'Project not found.' });
+    }
+
+    project.status = 'closed';
+    const updated = await project.save();
+    res.status(200).json(updated);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to close project.' });
+  }
+});
+
+// ========================
+// Submission Routes
+// ========================
+
 // Multer upload error handling wrapper
 const uploadMiddleware = (req, res, next) => {
   upload.array('images', 5)(req, res, (err) => {
@@ -208,8 +340,8 @@ const uploadMiddleware = (req, res, next) => {
   });
 };
 
-// POST /api/projects/:projectId/submissions - Create submission with optional evidence images
-app.post('/api/projects/:projectId/submissions', uploadMiddleware, async (req, res) => {
+// POST /api/projects/:projectId/submissions - Create submission with optional evidence images (CONTRIBUTOR only)
+app.post('/api/projects/:projectId/submissions', authMiddleware, requireRole('CONTRIBUTOR'), uploadMiddleware, async (req, res) => {
   if (!checkDbConnection(res)) {
     cleanupFiles(req.files);
     return;
@@ -240,7 +372,9 @@ app.post('/api/projects/:projectId/submissions', uploadMiddleware, async (req, r
       contributorId,
       capturedLatitude,
       capturedLongitude,
-      locationAccuracy
+      locationAccuracy,
+      isDemo,
+      demoScenarioId
     } = req.body;
 
     if (!activityDescription || typeof activityDescription !== 'string' || activityDescription.trim().length < 5) {
@@ -278,9 +412,12 @@ app.post('/api/projects/:projectId/submissions', uploadMiddleware, async (req, r
       uploadedAt: new Date()
     }));
 
+    const isDemoSubmission = isDemo === 'true' || isDemo === true;
+    const parsedScenarioId = demoScenarioId && typeof demoScenarioId === 'string' ? demoScenarioId.trim() : null;
+
     const submission = new Submission({
       projectId: project._id,
-      contributorId: contributorId && typeof contributorId === 'string' ? contributorId.trim() : null,
+      contributorId: contributorId && typeof contributorId === 'string' ? contributorId.trim() : req.user.name,
       activityDescription: activityDescription.trim(),
       evidenceFiles,
       capturedLatitude: parsedLat,
@@ -288,7 +425,9 @@ app.post('/api/projects/:projectId/submissions', uploadMiddleware, async (req, r
       locationAccuracy: locationAccuracy ? Number(locationAccuracy) : null,
       locationCheckStatus: 'not_checked',
       aiStatus: 'not_started',
-      reviewStatus: 'pending'
+      reviewStatus: 'pending',
+      isDemo: isDemoSubmission,
+      demoScenarioId: parsedScenarioId
     });
 
     const savedSubmission = await submission.save();
@@ -303,8 +442,8 @@ app.post('/api/projects/:projectId/submissions', uploadMiddleware, async (req, r
   }
 });
 
-// GET /api/projects/:projectId/submissions - List submissions for a project
-app.get('/api/projects/:projectId/submissions', async (req, res) => {
+// GET /api/projects/:projectId/submissions - List submissions for a project (authenticated)
+app.get('/api/projects/:projectId/submissions', authMiddleware, async (req, res) => {
   if (!checkDbConnection(res)) return;
 
   const { projectId } = req.params;
@@ -325,8 +464,8 @@ app.get('/api/projects/:projectId/submissions', async (req, res) => {
   }
 });
 
-// GET /api/submissions - List all submissions across projects with populated project details
-app.get('/api/submissions', async (req, res) => {
+// GET /api/submissions - List all submissions across projects (NGO and ADMIN)
+app.get('/api/submissions', authMiddleware, requireRole('NGO', 'ADMIN'), async (req, res) => {
   if (!checkDbConnection(res)) return;
 
   try {
@@ -345,8 +484,8 @@ app.get('/api/submissions', async (req, res) => {
   }
 });
 
-// PATCH /api/submissions/:id/review - Update submission review status (approved, rejected, field_review)
-app.patch('/api/submissions/:id/review', async (req, res) => {
+// PATCH /api/submissions/:id/review - Update submission review status (NGO only)
+app.patch('/api/submissions/:id/review', authMiddleware, requireRole('NGO'), async (req, res) => {
   if (!checkDbConnection(res)) return;
 
   const { id } = req.params;
@@ -381,7 +520,7 @@ app.patch('/api/submissions/:id/review', async (req, res) => {
     submission.reviewStatus = reviewStatus;
     submission.reviewNote = reviewNote ? reviewNote.trim() : null;
     submission.reviewedAt = new Date();
-    submission.reviewedBy = reviewedBy && typeof reviewedBy === 'string' ? reviewedBy.trim() : 'NGO Reviewer (Demo)';
+    submission.reviewedBy = reviewedBy && typeof reviewedBy === 'string' ? reviewedBy.trim() : req.user.name;
 
     const updated = await submission.save();
     await updated.populate('projectId', 'name location status');
@@ -389,6 +528,43 @@ app.patch('/api/submissions/:id/review', async (req, res) => {
     res.status(200).json(updated);
   } catch (error) {
     res.status(500).json({ error: 'Failed to update submission review status.' });
+  }
+});
+
+// DELETE /api/submissions/demo - Safe cleanup of only demo scenario submissions (ADMIN only)
+app.delete('/api/submissions/demo', authMiddleware, requireRole('ADMIN'), async (req, res) => {
+  if (!checkDbConnection(res)) return;
+
+  try {
+    // Find only submissions marked as demo
+    const demoFilter = {
+      $or: [
+        { isDemo: true },
+        { demoScenarioId: { $ne: null } }
+      ]
+    };
+
+    const demoSubmissions = await Submission.find(demoFilter);
+
+    // Safely cleanup physical uploaded files associated with demo submissions
+    for (const sub of demoSubmissions) {
+      if (sub.evidenceFiles && sub.evidenceFiles.length > 0) {
+        cleanupFiles(
+          sub.evidenceFiles.map((f) => ({
+            path: path.resolve(uploadDir, f.filename)
+          }))
+        );
+      }
+    }
+
+    const result = await Submission.deleteMany(demoFilter);
+
+    res.status(200).json({
+      message: 'Demo submissions cleaned up safely. Ordinary user submissions were preserved.',
+      deletedCount: result.deletedCount
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to cleanup demo submissions.' });
   }
 });
 

@@ -1,0 +1,2 @@
+THIS IS A TEXT DOCUMENT, NOT AN IMAGE.
+Testing server upload validation.
