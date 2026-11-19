@@ -19,7 +19,8 @@ export default function AdminDashboard() {
     latitude: '',
     longitude: '',
     eligibilityRules: '',
-    requiredEvidence: ''
+    requiredEvidence: '',
+    boundaryJson: ''
   });
   const [adminSubmitting, setAdminSubmitting] = useState(false);
   const [adminFormError, setAdminFormError] = useState('');
@@ -73,6 +74,16 @@ export default function AdminDashboard() {
       return;
     }
 
+    let parsedBoundary = undefined;
+    if (adminForm.boundaryJson && adminForm.boundaryJson.trim()) {
+      try {
+        parsedBoundary = JSON.parse(adminForm.boundaryJson.trim());
+      } catch (err) {
+        setAdminFormError(`Invalid JSON in project boundary: ${err.message}`);
+        return;
+      }
+    }
+
     setAdminSubmitting(true);
     try {
       const payload = {
@@ -83,7 +94,8 @@ export default function AdminDashboard() {
         longitude: adminForm.longitude !== '' ? Number(adminForm.longitude) : null,
         status: statusToSet,
         eligibilityRules: adminForm.eligibilityRules,
-        requiredEvidence: adminForm.requiredEvidence
+        requiredEvidence: adminForm.requiredEvidence,
+        boundary: parsedBoundary
       };
 
       const res = await authFetch(`${API_BASE_URL}/projects`, {
@@ -103,7 +115,8 @@ export default function AdminDashboard() {
         latitude: '',
         longitude: '',
         eligibilityRules: '',
-        requiredEvidence: ''
+        requiredEvidence: '',
+        boundaryJson: ''
       });
 
       await fetchAdminProjects();
@@ -279,6 +292,68 @@ export default function AdminDashboard() {
             />
           </div>
 
+          <div className="form-group">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <label className="label" htmlFor="admin-boundary" style={{ marginBottom: 0 }}>
+                Project Boundary (GeoJSON Polygon, coordinates [longitude, latitude])
+              </label>
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-small"
+                  style={{ fontSize: '0.75rem', padding: '0.2rem 0.5rem' }}
+                  onClick={() => {
+                    const sample = {
+                      type: 'Polygon',
+                      coordinates: [
+                        [
+                          [76.1200, 11.6700],
+                          [76.1500, 11.6700],
+                          [76.1500, 11.7000],
+                          [76.1200, 11.7000],
+                          [76.1200, 11.6700]
+                        ]
+                      ]
+                    };
+                    setAdminForm({
+                      ...adminForm,
+                      latitude: '11.6854',
+                      longitude: '76.1320',
+                      boundaryJson: JSON.stringify(sample, null, 2)
+                    });
+                  }}
+                  disabled={adminSubmitting}
+                >
+                  ⚡ Load Sample Wayanad Polygon
+                </button>
+                {adminForm.boundaryJson && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-small"
+                    style={{ fontSize: '0.75rem', padding: '0.2rem 0.5rem' }}
+                    onClick={() => setAdminForm({ ...adminForm, boundaryJson: '' })}
+                    disabled={adminSubmitting}
+                  >
+                    ✕ Clear
+                  </button>
+                )}
+              </div>
+            </div>
+            <textarea
+              id="admin-boundary"
+              className="textarea"
+              rows={5}
+              style={{ fontFamily: 'monospace', fontSize: '0.8rem' }}
+              placeholder={'{\n  "type": "Polygon",\n  "coordinates": [\n    [[76.12, 11.67], [76.15, 11.67], [76.15, 11.70], [76.12, 11.70], [76.12, 11.67]]\n  ]\n}'}
+              value={adminForm.boundaryJson}
+              onChange={(e) => setAdminForm({ ...adminForm, boundaryJson: e.target.value })}
+              disabled={adminSubmitting}
+            />
+            <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.25rem' }}>
+              Note: GeoJSON positions require <code>[longitude, latitude]</code> format. The first and last coordinate pair must match to close the linear ring.
+            </div>
+          </div>
+
           {adminFormError && (
             <div className="alert-message alert-error">{adminFormError}</div>
           )}
@@ -378,6 +453,9 @@ export default function AdminDashboard() {
                   </span>
                   <span className="meta-item">
                     <strong>Evidence Types:</strong> {proj.requiredEvidence?.length || 0}
+                  </span>
+                  <span className="meta-item">
+                    <strong>Boundary:</strong> {proj.boundary?.coordinates ? `✓ GeoJSON Polygon (v${proj.boundaryVersion || 1})` : '— None'}
                   </span>
                   <span className="meta-item">
                     <strong>Created:</strong> {new Date(proj.createdAt).toLocaleDateString()}

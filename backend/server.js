@@ -10,6 +10,7 @@ import Submission from './models/Submission.js';
 import { upload, uploadDir, cleanupFiles } from './middleware/upload.js';
 import { authMiddleware, requireRole } from './middleware/auth.js';
 import authRoutes from './routes/auth.js';
+import { validateBoundary, verifyLocation } from './services/locationVerificationService.js';
 
 dotenv.config();
 
@@ -153,6 +154,14 @@ app.post('/api/projects', authMiddleware, requireRole('ADMIN'), async (req, res)
     parsedEvidence = requiredEvidence.split('\n').map((e) => e.trim()).filter(Boolean);
   }
 
+  // Validate boundary if provided
+  if (boundary !== undefined && boundary !== null && boundary !== '') {
+    const boundaryCheck = validateBoundary(boundary);
+    if (!boundaryCheck.valid) {
+      return res.status(400).json({ error: `Invalid project boundary: ${boundaryCheck.error}` });
+    }
+  }
+
   const initialStatus = ['draft', 'published', 'closed'].includes(status) ? status : 'draft';
 
   try {
@@ -254,7 +263,18 @@ app.patch('/api/projects/:id', authMiddleware, requireRole('ADMIN'), async (req,
     }
 
     if (req.body.boundary !== undefined) {
-      project.boundary = req.body.boundary && req.body.boundary.type === 'Polygon' ? req.body.boundary : undefined;
+      if (req.body.boundary !== null && req.body.boundary !== '') {
+        const boundaryCheck = validateBoundary(req.body.boundary);
+        if (!boundaryCheck.valid) {
+          return res.status(400).json({ error: `Invalid project boundary: ${boundaryCheck.error}` });
+        }
+        project.boundary = req.body.boundary;
+        if (req.body.boundaryVersion === undefined) {
+          project.boundaryVersion = (project.boundaryVersion || 1) + 1;
+        }
+      } else {
+        project.boundary = undefined;
+      }
     }
 
     if (req.body.boundaryVersion !== undefined) {
@@ -384,23 +404,44 @@ app.post('/api/projects/:projectId/submissions', authMiddleware, requireRole('CO
       });
     }
 
-    let parsedLat = null;
-    if (capturedLatitude !== undefined && capturedLatitude !== null && capturedLatitude !== '') {
-      parsedLat = Number(capturedLatitude);
-      if (Number.isNaN(parsedLat) || parsedLat < -90 || parsedLat > 90) {
-        cleanupFiles(req.files);
-        return res.status(400).json({ error: 'Captured latitude must be between -90 and 90.' });
-      }
+    // Validate presence of coordinates
+    if (
+      capturedLatitude === undefined ||
+      capturedLatitude === null ||
+      capturedLatitude === '' ||
+      capturedLongitude === undefined ||
+      capturedLongitude === null ||
+      capturedLongitude === ''
+    ) {
+      cleanupFiles(req.files);
+      return res.status(400).json({
+        error: 'Captured latitude and longitude coordinates are required.'
+      });
     }
 
-    let parsedLng = null;
-    if (capturedLongitude !== undefined && capturedLongitude !== null && capturedLongitude !== '') {
-      parsedLng = Number(capturedLongitude);
-      if (Number.isNaN(parsedLng) || parsedLng < -180 || parsedLng > 180) {
-        cleanupFiles(req.files);
-        return res.status(400).json({ error: 'Captured longitude must be between -180 and 180.' });
-      }
+    const parsedLat = Number(capturedLatitude);
+    if (Number.isNaN(parsedLat) || parsedLat < -90 || parsedLat > 90) {
+      cleanupFiles(req.files);
+      return res.status(400).json({ error: 'Captured latitude must be a valid number between -90 and 90.' });
     }
+
+    const parsedLng = Number(capturedLongitude);
+    if (Number.isNaN(parsedLng) || parsedLng < -180 || parsedLng > 180) {
+      cleanupFiles(req.files);
+      return res.status(400).json({ error: 'Captured longitude must be a valid number between -180 and 180.' });
+    }
+
+    // Verify coordinates against project boundary polygon
+    const locationVerification = verifyLocation(parsedLat, parsedLng, project.boundary);
+    const locationStatus = locationVerification.status;
+    if (locationStatus === 'invalid') {
+      cleanupFiles(req.files);
+      return res.status(400).json({ error: locationVerification.message });
+    }
+
+    const locationBoundaryVersion = project.boundary && project.boundary.type === 'Polygon'
+      ? (project.boundaryVersion || 1)
+      : null;
 
     // Persist uploaded file metadata
     const evidenceFiles = (req.files || []).map((file) => ({
@@ -423,7 +464,8 @@ app.post('/api/projects/:projectId/submissions', authMiddleware, requireRole('CO
       capturedLatitude: parsedLat,
       capturedLongitude: parsedLng,
       locationAccuracy: locationAccuracy ? Number(locationAccuracy) : null,
-      locationCheckStatus: 'not_checked',
+      locationCheckStatus: locationStatus,
+      locationBoundaryVersion,
       aiStatus: 'not_started',
       reviewStatus: 'pending',
       isDemo: isDemoSubmission,

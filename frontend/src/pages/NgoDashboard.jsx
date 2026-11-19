@@ -193,7 +193,19 @@ export default function NgoDashboard() {
                   </div>
                   <div style={{ display: 'flex', gap: '0.3rem' }}>
                     <span className="badge badge-info" style={{ fontSize: '0.75rem' }}>AI: {sub.aiStatus}</span>
-                    <span className="badge badge-idle" style={{ fontSize: '0.75rem' }}>Loc: {sub.locationCheckStatus}</span>
+                    {sub.locationCheckStatus === 'inside' ? (
+                      <span className="badge badge-published" style={{ fontSize: '0.75rem' }} title="Verified inside project boundary polygon">
+                        ✓ Inside Boundary
+                      </span>
+                    ) : sub.locationCheckStatus === 'outside' ? (
+                      <span className="badge" style={{ fontSize: '0.75rem', background: '#78350f', color: '#fbbf24', border: '1px solid #d97706' }} title="Coordinates fall outside project boundary polygon">
+                        ⚠ Outside Boundary
+                      </span>
+                    ) : (
+                      <span className="badge badge-idle" style={{ fontSize: '0.75rem' }}>
+                        — Loc: {sub.locationCheckStatus || 'not_checked'}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -214,6 +226,7 @@ export default function NgoDashboard() {
                 {sub.capturedLatitude !== null && sub.capturedLongitude !== null
                   ? `${sub.capturedLatitude}, ${sub.capturedLongitude}`
                   : 'Not specified'}
+                {sub.locationBoundaryVersion ? ` (Boundary v${sub.locationBoundaryVersion})` : ''}
               </div>
 
               {/* Evidence Photos */}

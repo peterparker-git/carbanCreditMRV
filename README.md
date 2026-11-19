@@ -4,20 +4,24 @@ Prototype demonstrating an end-to-end Monitoring, Reporting, and Verification (M
 
 ---
 
-## Current Architecture (Day 7 Milestone)
+## Current Architecture (Day 8 Milestone)
 
-- **Frontend:** React + Vite (Port `3000`) with React Router, protected role routes, AuthContext (`localStorage` session persistence), and separate dashboards for ADMIN, NGO, and CONTRIBUTOR.
-- **Backend:** Node.js + Express (Port `5000`) with JWT authentication, role authorization middleware (`authMiddleware`, `requireRole`), bcrypt password hashing, and Multer file upload validation.
+- **Frontend:** React + Vite (Port `3000`) with React Router, protected role routes, AuthContext (`localStorage` session persistence), separate dashboards for ADMIN, NGO, and CONTRIBUTOR, and GeoJSON polygon boundary management.
+- **Backend:** Node.js + Express (Port `5000`) with JWT authentication, role authorization middleware (`authMiddleware`, `requireRole`), bcrypt password hashing, Multer file upload validation, and real GIS Point-in-Polygon verification via `@turf/boolean-point-in-polygon` and `@turf/helpers`.
 - **Database:** MongoDB via Mongoose (tested on `mongodb://127.0.0.1:27017/mrv_carbon_demo`)
+- **Geospatial Engine (Day 8):**
+  - Project GeoJSON `boundary` with version tracking (`boundaryVersion`).
+  - Strict GeoJSON Polygon validation (linear rings, $\ge 4$ coordinate pairs, closed rings, coordinate bounds).
+  - Submissions evaluated at creation: `inside` or `outside` (or `not_checked` for unbounded projects) with boundary version recording (`locationBoundaryVersion`).
 - **Authentication & Roles:**
-  - `ADMIN`: Project creation, editing, publishing, closing, demo management.
-  - `NGO`: Submission review queue, approve, reject (requires reason), field review.
-  - `CONTRIBUTOR`: View published projects, submit activity evidence records.
+  - `ADMIN`: Project creation (with GeoJSON boundary), editing, publishing, closing, demo management.
+  - `NGO`: Submission review queue (with location badges), approve, reject (requires reason), field review.
+  - `CONTRIBUTOR`: View published projects, submit activity evidence records with required coordinates.
 - **File Storage:** Local evidence uploads managed via Multer (`backend/uploads/`), served at `/uploads/*`
 - **Synthetic Assets:** Standalone local synthetic evidence images (`frontend/public/demo-assets/` and `backend/sample_assets/`)
 - **API & Upload Proxies:** Vite dev proxy forwards both `/api/*` and `/uploads/*` to `http://localhost:5000`
 - **Demo Accounts:** Admin (`admin@demo.local`), NGO (`ngo@demo.local`), Contributor (`contributor@demo.local`), initialized via `npm run seed`.
-- **Test Automation:** Comprehensive end-to-end API suites covering Day 6 regression, Day 7A auth/authorization, and Day 7B complete endpoint matrix hardening.
+- **Test Automation:** Comprehensive end-to-end API suites covering Day 6 regression, Day 7A auth/authorization, Day 7B complete endpoint matrix hardening, and Day 8 GIS location verification (all 4 run under `npm test`).
 
 ---
 
@@ -105,13 +109,14 @@ npm run dev
 Run all test suites from the `backend/` directory:
 
 ```bash
-# Run complete test suite (Auth, Day 7B Endpoints, Day 6 Regression)
+# Run complete test suite (Auth, Day 7B Endpoints, Day 6 Regression, Day 8 GIS Location)
 npm test
 
 # Run individual test suites
 npm run test:auth      # Day 7A authentication & authorization matrix
 npm run test:day7b     # Day 7B 67-point exhaustive endpoint hardening
 npm run test:day6      # Day 6 scenario & upload regression tests
+npm run test:day8      # Day 8 GIS point-in-polygon verification suite (12 tests)
 ```
 
 Build the frontend:

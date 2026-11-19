@@ -388,8 +388,65 @@ Every backend endpoint was tested against authorized, unauthorized, unauthentica
 - No AI image classification model integration yet.
 - No blockchain or smart contract token issuance yet.
 - No IPFS decentralised storage yet.
-- No automated geospatial polygon boundary validation engine yet (simulated boundary test remains honest: `locationCheckStatus: not_checked`).
+- Real GIS point-in-polygon verification active via `@turf/boolean-point-in-polygon` (honest limitation: GPS coordinates falling inside polygon verifies spatial boundary compliance, but not physical human presence or non-spoofing).
 - No real carbon calculation formula yet.
+
+---
+
+## Session 8: Day 8 — Real GIS Location & Point-in-Polygon Verification
+
+**Date:** 2026-11-18  
+**Milestone:** Day 8 — Real Geospatial Location & Point-in-Polygon Verification
+
+### What Works & Verification Results
+- [x] **Geospatial Engine Integration:** Installed and integrated `@turf/boolean-point-in-polygon` (`^7.4.0`) and `@turf/helpers` (`^7.4.0`) into backend.
+- [x] **Location Verification Service (`backend/services/locationVerificationService.js`):**
+  - `validateBoundary(boundary)`: Structural GeoJSON validation ensuring `type === 'Polygon'`, valid linear ring arrays, closed rings (first and last coordinate match), $\ge 4$ coordinate positions, and coordinate bounds (longitude `[-180, 180]`, latitude `[-90, 90]`).
+  - `verifyLocation(latitude, longitude, boundary)`: Mathematically verifies coordinate pair against boundary polygon using Turf `booleanPointInPolygon`. Returns structured status (`inside`, `outside`, `not_checked`, `invalid`).
+- [x] **Submission Model Extended (`backend/models/Submission.js`):**
+  - Updated `locationCheckStatus` enum to `['not_checked', 'inside', 'outside', 'invalid', 'within_boundary', 'outside_boundary']`.
+  - Added `locationBoundaryVersion` (type: `Number`, default: `null`) to maintain full version traceability between submission coordinates and the project boundary at time of submission.
+- [x] **Project Model & Boundary Version Tracking:**
+  - `boundary` (GeoJSON Polygon) and `boundaryVersion` preserved on `Project`.
+  - `POST /api/projects`: Validates boundary GeoJSON via `validateBoundary(boundary)` upon creation (rejects malformed boundary with HTTP 400).
+  - `PATCH /api/projects/:id`: Automatically increments `boundaryVersion` upon boundary updates and validates new boundary structure.
+- [x] **Submission Endpoint Hardening (`POST /api/projects/:projectId/submissions`):**
+  - Required coordinates validation: Missing, empty, or out-of-range latitude/longitude rejected with HTTP 400.
+  - Real-time Point-in-Polygon calculation: Automatically assigns `locationCheckStatus` as `'inside'` or `'outside'` based on Turf calculation (or `'not_checked'` if project has no boundary).
+  - Frontend cannot dictate or spoof `locationCheckStatus`.
+  - Outside-boundary submissions return HTTP 201 and are preserved for NGO audit/review (not silently dropped).
+  - Records `locationBoundaryVersion` from the project.
+- [x] **Admin Project Management UI (`AdminDashboard.jsx`):**
+  - Added GeoJSON Polygon textarea with JSON syntax validation.
+  - Added "⚡ Load Sample Wayanad Polygon" helper button to quickly populate valid GeoJSON boundaries.
+  - Project cards display boundary status (`✓ GeoJSON Polygon (v1)` or `— None`).
+- [x] **Contributor Dashboard UI (`ContributorDashboard.jsx`):**
+  - Required coordinate input fields with clear indicator flags.
+  - Submissions display real status badges: `✓ Inside Boundary` (green), `⚠ Outside Boundary` (warning amber), or `— Loc: not_checked` (gray).
+  - Metadata displays coordinates and boundary version (`Boundary v1`).
+- [x] **NGO Review Dashboard UI (`NgoDashboard.jsx`):**
+  - Submissions display location verification badge: `✓ Inside Boundary` or `⚠ Outside Boundary`.
+  - Review actions allow NGO reviewer to inspect outside-boundary submissions and either flag for field review or reject with audit notes.
+- [x] **Demo Scenarios Upgraded (`DemoScenariosPage.jsx`):**
+  - Scenario 3 upgraded from simulated test to real GIS verification: sends outside-boundary coordinates (`12.9716, 77.5946 - Bangalore`) for Wayanad reserve, verifying real-time evaluation to `locationCheckStatus: "outside"`.
+- [x] **Automated Day 8 Test Suite (`backend/test-day8-location.js`):**
+  - 12 comprehensive automated tests covering:
+    1. Inside boundary submission -> 201 Created (`inside`, version tracked)
+    2. Outside boundary submission -> 201 Created (`outside`, retained for review)
+    3. Invalid latitude (>90) -> 400 Bad Request
+    4. Invalid longitude (<-180) -> 400 Bad Request
+    5. Missing coordinates -> 400 Bad Request
+    6. Unbounded project -> 201 Created (`not_checked`, boundaryVersion: null)
+    7. Malformed GeoJSON boundary on project creation -> 400 Bad Request
+    8. Project boundary update increments `boundaryVersion` (1 -> 2), recorded on new submission
+    9. Role authorization check (No token: 401, NGO: 403)
+    10. Outside boundary submission persisted and queryable by NGO
+    11. NGO reviewer can audit and flag outside-boundary submission
+    12. GeoJSON `[longitude, latitude]` coordinate ordering strictly enforced
+- [x] **Regression & Suite Execution:**
+  - `npm test` runs all 4 suites in sequence (`test-auth-day7a.js`, `test-day7b-endpoints.js`, `test-day6.js`, `test-day8-location.js`): **100% PASSED** (0 failures).
+  - `npm run build` in `frontend`: **100% PASSED** (0 build errors).
+
 
 
 

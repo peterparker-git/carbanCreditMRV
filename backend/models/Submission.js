@@ -67,7 +67,11 @@ const submissionSchema = new mongoose.Schema({
   locationCheckStatus: {
     type: String,
     default: 'not_checked',
-    enum: ['not_checked', 'within_boundary', 'outside_boundary']
+    enum: ['not_checked', 'inside', 'outside', 'invalid', 'within_boundary', 'outside_boundary']
+  },
+  locationBoundaryVersion: {
+    type: Number,
+    default: null
   },
   aiStatus: {
     type: String,

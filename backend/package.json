@@ -11,9 +11,12 @@
     "test": "node run-suite.js",
     "test:auth": "node test-auth-day7a.js",
     "test:day7b": "node test-day7b-endpoints.js",
-    "test:day6": "node test-day6.js"
+    "test:day6": "node test-day6.js",
+    "test:day8": "node test-day8-location.js"
   },
   "dependencies": {
+    "@turf/boolean-point-in-polygon": "^7.4.0",
+    "@turf/helpers": "^7.4.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",

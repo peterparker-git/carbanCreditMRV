@@ -130,6 +130,11 @@ export default function ContributorDashboard() {
       return;
     }
 
+    if (subForm.capturedLatitude === '' || subForm.capturedLongitude === '') {
+      setSubFormError('Captured latitude and longitude coordinates are required for location verification.');
+      return;
+    }
+
     setSubmittingEvidence(true);
     try {
       const formData = new FormData();
@@ -277,7 +282,7 @@ export default function ContributorDashboard() {
             <div className="form-row">
               <div className="form-group">
                 <label className="label" htmlFor="capturedLatitude">
-                  Captured Latitude (-90 to 90)
+                  Captured Latitude (-90 to 90) <span className="required">*</span>
                 </label>
                 <input
                   id="capturedLatitude"
@@ -288,12 +293,13 @@ export default function ContributorDashboard() {
                   value={subForm.capturedLatitude}
                   onChange={(e) => setSubForm({ ...subForm, capturedLatitude: e.target.value })}
                   disabled={submittingEvidence}
+                  required
                 />
               </div>
 
               <div className="form-group">
                 <label className="label" htmlFor="capturedLongitude">
-                  Captured Longitude (-180 to 180)
+                  Captured Longitude (-180 to 180) <span className="required">*</span>
                 </label>
                 <input
                   id="capturedLongitude"
@@ -304,6 +310,7 @@ export default function ContributorDashboard() {
                   value={subForm.capturedLongitude}
                   onChange={(e) => setSubForm({ ...subForm, capturedLongitude: e.target.value })}
                   disabled={submittingEvidence}
+                  required
                 />
               </div>
             </div>
@@ -416,7 +423,19 @@ export default function ContributorDashboard() {
                         Review: {sub.reviewStatus || 'pending'}
                       </span>
                       <span className="badge badge-info">AI: {sub.aiStatus}</span>
-                      <span className="badge badge-idle">Location: {sub.locationCheckStatus}</span>
+                      {sub.locationCheckStatus === 'inside' ? (
+                        <span className="badge badge-published" title="Verified inside project boundary polygon">
+                          ✓ Inside Boundary
+                        </span>
+                      ) : sub.locationCheckStatus === 'outside' ? (
+                        <span className="badge" style={{ background: '#78350f', color: '#fbbf24', border: '1px solid #d97706' }} title="Coordinates fall outside project boundary polygon">
+                          ⚠ Outside Boundary
+                        </span>
+                      ) : (
+                        <span className="badge badge-idle" title="Location point-in-polygon verification not checked">
+                          — Loc: {sub.locationCheckStatus || 'not_checked'}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -475,6 +494,7 @@ export default function ContributorDashboard() {
                       {sub.capturedLatitude !== null && sub.capturedLongitude !== null
                         ? `${sub.capturedLatitude}, ${sub.capturedLongitude}`
                         : 'Not specified'}
+                      {sub.locationBoundaryVersion ? ` (Boundary v${sub.locationBoundaryVersion})` : ''}
                     </span>
                     <span>
                       <strong>Date:</strong> {new Date(sub.createdAt).toLocaleString()}

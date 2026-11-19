@@ -210,8 +210,8 @@ export default function DemoScenariosPage() {
           }
         }));
       } else if (scenarioKey === 'outside_boundary') {
-        formData.append('contributorId', 'Demo Contributor - Simulated Boundary Test');
-        formData.append('activityDescription', '[SIMULATED SCENARIO - OUTSIDE BOUNDARY] Planted 80 mangrove saplings in the buffer zone. Note: Captured coordinates (12.9716, 77.5946 - Bangalore Urban) simulate a test submission located outside the project reserve boundary (Wayanad). (Simulation only: boundary validation engine scheduled for future milestone; real location status remains not_checked).');
+        formData.append('contributorId', 'Demo Contributor - GIS Boundary Test');
+        formData.append('activityDescription', '[REAL GIS SCENARIO - OUTSIDE BOUNDARY] Planted 80 mangrove saplings in the buffer zone. Coordinates (12.9716, 77.5946 - Bangalore Urban) fall outside the project reserve boundary. Verified in real-time via Turf point-in-polygon engine.');
         formData.append('capturedLatitude', '12.9716');
         formData.append('capturedLongitude', '77.5946');
 
@@ -230,7 +230,7 @@ export default function DemoScenariosPage() {
           ...prev,
           outside_boundary: {
             status: 'success',
-            message: `✓ Simulated outside-boundary scenario created! locationCheckStatus remains "${data.locationCheckStatus}".`,
+            message: `✓ Real GIS verification completed! locationCheckStatus evaluated to "${data.locationCheckStatus}"${data.locationBoundaryVersion ? ` (Boundary v${data.locationBoundaryVersion})` : ''}.`,
             submissionId: data._id
           }
         }));
@@ -484,19 +484,19 @@ export default function DemoScenariosPage() {
         {/* SCENARIO 3 */}
         <div className="demo-card demo-card-boundary">
           <div className="demo-card-header">
-            <span className="demo-title">3. Outside-Boundary Scenario (Simulated)</span>
-            <span className="badge badge-simulated">Simulated Boundary Test</span>
+            <span className="demo-title">3. Outside-Boundary GIS Verification</span>
+            <span className="badge" style={{ background: '#78350f', color: '#fbbf24', border: '1px solid #d97706' }}>Real GIS Verification</span>
           </div>
           <p className="demo-desc">
-            Submits coordinates situated outside the reserve boundary envelope. Explicitly marked as a <em>simulation</em>: backend <code>locationCheckStatus</code> honestly remains <code>not_checked</code>.
+            Submits coordinates (12.9716, 77.5946 - Bangalore) outside the project polygon boundary. Evaluated via Turf point-in-polygon engine; backend sets <code>locationCheckStatus = "outside"</code>.
           </p>
           <div className="demo-meta-tags">
             <span className="demo-pill"><strong>Coords:</strong> 12.9716, 77.5946 (Bangalore)</span>
-            <span className="demo-pill"><strong>DB Location Status:</strong> not_checked</span>
+            <span className="demo-pill"><strong>GIS Status:</strong> outside</span>
           </div>
           <div className="demo-action-area">
             <button className="btn" disabled={!!runningScenario || !publicProjects.length} onClick={() => handleRunScenario('outside_boundary')}>
-              {runningScenario === 'outside_boundary' ? 'Submitting...' : 'Generate Outside-Boundary Case'}
+              {runningScenario === 'outside_boundary' ? 'Verifying...' : 'Generate Outside-Boundary Case'}
             </button>
             {scenarioResults.outside_boundary && (
               <div className={`demo-result-box ${scenarioResults.outside_boundary.status === 'success' ? 'demo-result-success' : scenarioResults.outside_boundary.status === 'expected_error' ? 'demo-result-expected-error' : 'demo-result-error'}`}>

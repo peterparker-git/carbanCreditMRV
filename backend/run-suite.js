@@ -50,6 +50,9 @@ async function main() {
     console.log('\n>>> RUNNING TEST 3: DAY 6 REGRESSION TESTS <<<');
     await runScript('test-day6.js');
 
+    console.log('\n>>> RUNNING TEST 4: DAY 8 GIS LOCATION & POINT-IN-POLYGON TESTS <<<');
+    await runScript('test-day8-location.js');
+
     console.log('\n=============================================');
     console.log('🎉 ALL INTEGRATION & REGRESSION TESTS PASSED!');
     console.log('=============================================');
