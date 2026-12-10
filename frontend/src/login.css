@@ -1,0 +1,39 @@
+/* Login uses the semantic tokens defined in workspace.css and MASTER.md. */
+body:has(.login-workspace) { padding: 0; background: #F8FAFC; }
+.login-workspace { width: 100%; }
+.login-context { height: 72px; border-bottom: 1px solid var(--mrv-border); background: var(--mrv-surface); padding: 0 48px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.login-brand { display: inline-flex; align-items: center; gap: 12px; color: var(--mrv-text); font-size: 16px; font-weight: 700; text-decoration: none; }
+.login-brand-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: #FFFFFF; background: var(--mrv-emerald); }
+.login-demo-label { font-size: 12px; color: var(--mrv-secondary); border: 1px solid var(--mrv-border); padding: 6px 10px; border-radius: 4px; }
+.login-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: calc(100dvh - 72px); }
+.login-overview { padding: clamp(32px, 5vw, 80px); background: var(--mrv-sidebar); color: var(--mrv-sidebar-text); border-right: 1px solid #334155; }
+.login-workspace .login-eyebrow { font-size: 12px; line-height: 18px; text-transform: uppercase; letter-spacing: .1em; font-weight: 600; margin: 0 0 16px; color: var(--mrv-secondary); }
+.login-overview .login-eyebrow { color: #E2E8F0; }
+.login-overview h1 { font-size: clamp(32px, 3.4vw, 48px); line-height: 1.15; font-weight: 600; letter-spacing: -1.3px; margin-bottom: 24px; }
+.login-intro { font-size: 16px; line-height: 1.65; max-width: 42ch; color: #E2E8F0; }
+.login-workflow { list-style: none; display: grid; gap: 24px; margin-top: 48px; max-width: 48ch; }
+.login-workflow li { border-top: 1px solid #475569; padding-top: 20px; }
+.login-workflow h2 { font-size: 16px; font-weight: 600; margin: 12px 0 4px; }
+.login-workflow p { font-size: 14px; line-height: 1.5; color: #E2E8F0; }
+.login-stage-label { display: inline-block; font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 4px; background: var(--mrv-cobalt-soft); color: var(--mrv-cobalt); }
+.login-workflow li:nth-child(2) .login-stage-label { background: var(--mrv-amber-soft); color: var(--mrv-amber); }
+.login-workflow li:nth-child(3) .login-stage-label { background: var(--mrv-emerald-soft); color: var(--mrv-emerald); }
+.login-form-panel { display: flex; justify-content: center; align-items: center; padding: 40px 32px; }
+.login-workspace .login-card { max-width: 440px; width: 100%; background: var(--mrv-surface); border: 1px solid var(--mrv-border); border-radius: 8px; padding: 32px; box-shadow: none; }
+.login-workspace .login-header { text-align: left; margin-bottom: 28px; }
+.login-workspace .login-header .login-eyebrow { margin-bottom: 8px; }
+.login-workspace .login-title { font-size: 28px; line-height: 36px; margin-bottom: 8px; font-weight: 700; letter-spacing: -.5px; }
+.login-workspace .login-subtitle { font-size: 14px; line-height: 22px; }
+.login-workspace .form { gap: 20px; }
+.login-workspace .login-btn { width: 100%; margin-top: 4px; min-height: 48px; }
+.login-workspace .demo-accounts-section { text-align: left; margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--mrv-border); }
+.login-workspace .demo-accounts-label { font-size: 14px; line-height: 20px; text-transform: none; letter-spacing: 0; color: var(--mrv-text); margin-bottom: 12px; }
+.login-workspace .demo-accounts-grid { grid-template-columns: 1fr; gap: 8px; margin-bottom: 12px; }
+.login-workspace .demo-account-btn { width: 100%; flex-direction: column; align-items: stretch; text-align: left; gap: 4px; padding: 10px 12px; min-height: 64px; }
+.demo-role-name { display: flex; align-items: center; justify-content: space-between; color: var(--mrv-text); font-size: 14px; font-weight: 600; }
+.demo-role-description { color: var(--mrv-secondary); font-size: 12px; font-weight: 400; line-height: 18px; }
+.login-workspace .demo-accounts-hint { color: var(--mrv-secondary); font-size: 12px; line-height: 18px; }
+.login-workspace .alert-error { line-height: 1.5; overflow-wrap: anywhere; }
+.login-loading { display: grid; min-height: 100dvh; place-items: center; padding: 24px; }
+@media(max-width: 1023px) { .login-context { padding: 0 24px; }.login-overview { padding: 40px 32px; }.login-form-panel { padding: 32px 24px; }.login-workspace .login-card { padding: 24px; }.login-workflow { margin-top: 32px; gap: 20px; } }
+@media(max-width: 767px) { .login-context { height: 64px; padding: 0 16px; }.login-demo-label { display: none; }.login-layout { display: flex; flex-direction: column; min-height: calc(100dvh - 64px); }.login-form-panel { order: -1; padding: 24px 16px; }.login-workspace .login-card { padding: 24px; max-width: 480px; }.login-overview { padding: 32px 24px; border-right: 0; border-top: 1px solid var(--mrv-border); }.login-overview h1 { font-size: 32px; }.login-workflow { gap: 20px; }.login-brand { font-size: 14px; } }

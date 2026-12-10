@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { LoadingSkeleton, MetricCard } from '../components/DashboardShell.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
@@ -380,14 +381,26 @@ export default function DemoScenariosPage() {
   }, []);
 
   return (
-    <div>
+    <div className="dashboard-page demo-page">
+      <div className="kpi-grid" aria-label="Demo record summary">
+        <MetricCard label="Published projects" value={publicProjects.length} loading={publicLoading} tone="cobalt" />
+        <MetricCard label="Loaded demo submissions" value={allSubmissions.filter(s => s.isDemo).length} loading={allSubmissionsLoading} />
+        <MetricCard label="Demo pending review" value={allSubmissions.filter(s => s.isDemo && s.reviewStatus === 'pending').length} loading={allSubmissionsLoading} tone="amber" />
+        <MetricCard label="Demo field review" value={allSubmissions.filter(s => s.isDemo && s.reviewStatus === 'field_review').length} loading={allSubmissionsLoading} tone="amber" />
+      </div>
+      {(publicLoading || allSubmissionsLoading) && <LoadingSkeleton label="Refreshing demo projects and records" />}
+      <div className="mrv-stages demo-stage-guide" aria-label="Demo workflow stages">
+        <span className="stage stage-measurement"><strong>Measurement</strong><span>Coordinates and boundary checks</span></span>
+        <span className="stage stage-reporting"><strong>Reporting</strong><span>Sample activity and photos</span></span>
+        <span className="stage stage-verification"><strong>Verification</strong><span>NGO review workflow</span></span>
+      </div>
       <div className="demo-header-box">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div>
-            <h2 style={{ fontSize: '1.2rem', color: '#f8fafc', marginBottom: '0.3rem' }}>
+            <h2 style={{ fontSize: '1.2rem', color: 'var(--mrv-text)', marginBottom: '0.3rem' }}>
               ⚡ Demo Scenarios Panel
             </h2>
-            <p style={{ fontSize: '0.875rem', color: '#94a3b8', lineHeight: '1.4' }}>
+            <p style={{ fontSize: '0.875rem', color: 'var(--mrv-secondary)', lineHeight: '1.4' }}>
               Generate predictable test submissions to demonstrate verification workflows without manual data entry. All actions call authentic Express API endpoints and persist real MongoDB records.
             </p>
           </div>
@@ -402,7 +415,7 @@ export default function DemoScenariosPage() {
 
         {/* Target Project Selector */}
         <div className="demo-selector-row">
-          <label htmlFor="target-project-select" style={{ fontSize: '0.875rem', fontWeight: 600, color: '#f8fafc' }}>
+          <label htmlFor="target-project-select" style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--mrv-text)' }}>
             Target Published Project:
           </label>
           {publicProjects.length > 0 ? (
@@ -421,8 +434,8 @@ export default function DemoScenariosPage() {
               ))}
             </select>
           ) : (
-            <span style={{ fontSize: '0.85rem', color: '#ef4444' }}>
-              No published projects available. Please publish a project in Admin Dashboard.
+            <span style={{ fontSize: '0.85rem', color: 'var(--mrv-secondary)' }}>
+              Publish a project from Projects to enable these scenarios. Then refresh this page.
             </span>
           )}
         </div>
@@ -437,7 +450,7 @@ export default function DemoScenariosPage() {
             <span className="badge badge-published">Standard Valid Flow</span>
           </div>
           <p className="demo-desc">
-            Creates a realistic field planting submission with verified activity details and 1 valid sample photo (<code>valid-sapling-proof.png</code>). Saves to MongoDB with initial review status <code>pending</code>.
+            Creates a sample field planting submission with reported activity details and 1 sample photo (<code>valid-sapling-proof.png</code>). Saves to MongoDB with initial review status <code>pending</code>.
           </p>
           <div className="demo-meta-tags">
             <span className="demo-pill"><strong>Contributor:</strong> Field Unit A</span>
@@ -450,7 +463,7 @@ export default function DemoScenariosPage() {
             </button>
             {scenarioResults.valid_evidence && (
               <div className={`demo-result-box ${scenarioResults.valid_evidence.status === 'success' ? 'demo-result-success' : scenarioResults.valid_evidence.status === 'expected_error' ? 'demo-result-expected-error' : 'demo-result-error'}`}>
-                <div>{scenarioResults.valid_evidence.message}</div>
+                <div role="status" className="scenario-message">{scenarioResults.valid_evidence.message}</div>
               </div>
             )}
           </div>
@@ -475,7 +488,7 @@ export default function DemoScenariosPage() {
             </button>
             {scenarioResults.multiple_photos && (
               <div className={`demo-result-box ${scenarioResults.multiple_photos.status === 'success' ? 'demo-result-success' : scenarioResults.multiple_photos.status === 'expected_error' ? 'demo-result-expected-error' : 'demo-result-error'}`}>
-                <div>{scenarioResults.multiple_photos.message}</div>
+                <div role="status" className="scenario-message">{scenarioResults.multiple_photos.message}</div>
               </div>
             )}
           </div>
@@ -485,10 +498,10 @@ export default function DemoScenariosPage() {
         <div className="demo-card demo-card-boundary">
           <div className="demo-card-header">
             <span className="demo-title">3. Outside-Boundary GIS Verification</span>
-            <span className="badge" style={{ background: '#78350f', color: '#fbbf24', border: '1px solid #d97706' }}>Real GIS Verification</span>
+            <span className="badge" style={{ background: 'var(--mrv-amber-soft)', color: 'var(--mrv-amber)', border: '1px solid var(--mrv-border)' }}>Real GIS Verification</span>
           </div>
           <p className="demo-desc">
-            Submits coordinates (12.9716, 77.5946 - Bangalore) outside the project polygon boundary. Evaluated via Turf point-in-polygon engine; backend sets <code>locationCheckStatus = "outside"</code>.
+            Submits coordinates (<span className="numeric">12.9716, 77.5946</span> - Bangalore) outside the project polygon boundary. Evaluated via Turf point-in-polygon engine; backend sets <code>locationCheckStatus = "outside"</code>.
           </p>
           <div className="demo-meta-tags">
             <span className="demo-pill"><strong>Coords:</strong> 12.9716, 77.5946 (Bangalore)</span>
@@ -500,7 +513,7 @@ export default function DemoScenariosPage() {
             </button>
             {scenarioResults.outside_boundary && (
               <div className={`demo-result-box ${scenarioResults.outside_boundary.status === 'success' ? 'demo-result-success' : scenarioResults.outside_boundary.status === 'expected_error' ? 'demo-result-expected-error' : 'demo-result-error'}`}>
-                <div>{scenarioResults.outside_boundary.message}</div>
+                <div role="status" className="scenario-message">{scenarioResults.outside_boundary.message}</div>
               </div>
             )}
           </div>
@@ -532,7 +545,7 @@ export default function DemoScenariosPage() {
             </div>
             {scenarioResults.unclear_evidence && (
               <div className={`demo-result-box ${scenarioResults.unclear_evidence.status === 'success' ? 'demo-result-success' : scenarioResults.unclear_evidence.status === 'expected_error' ? 'demo-result-expected-error' : 'demo-result-error'}`}>
-                <div>{scenarioResults.unclear_evidence.message}</div>
+                <div role="status" className="scenario-message">{scenarioResults.unclear_evidence.message}</div>
               </div>
             )}
           </div>
@@ -545,7 +558,7 @@ export default function DemoScenariosPage() {
             <span className="badge badge-error">Rejection Test</span>
           </div>
           <p className="demo-desc">
-            Calls the live upload endpoint with an unsupported text document (<code>invalid-sample-document.txt</code>). Proves backend validation rejects invalid evidence with <code>HTTP 400</code>.
+            Calls the live upload endpoint with an unsupported text document (<code>invalid-sample-document.txt</code>). Checks the upload validation response. Expected result is <code>HTTP 400</code>.
           </p>
           <div className="demo-meta-tags">
             <span className="demo-pill"><strong>File:</strong> invalid-sample-document.txt</span>
@@ -557,7 +570,7 @@ export default function DemoScenariosPage() {
             </button>
             {scenarioResults.invalid_evidence && (
               <div className={`demo-result-box ${scenarioResults.invalid_evidence.status === 'expected_error' ? 'demo-result-expected-error' : scenarioResults.invalid_evidence.status === 'success' ? 'demo-result-success' : 'demo-result-error'}`}>
-                <div>{scenarioResults.invalid_evidence.message}</div>
+                <div role="status" className="scenario-message">{scenarioResults.invalid_evidence.message}</div>
               </div>
             )}
           </div>
@@ -567,12 +580,12 @@ export default function DemoScenariosPage() {
       {/* Safe Demo Cleanup Bar */}
       <div className="demo-cleanup-bar">
         <div>
-          <strong style={{ color: '#f8fafc', fontSize: '0.95rem' }}>Demo Records Cleanup</strong>
-          <p style={{ fontSize: '0.825rem', color: '#94a3b8', marginTop: '0.2rem' }}>
+          <strong style={{ color: 'var(--mrv-text)', fontSize: '0.95rem' }}>Demo Records Cleanup</strong>
+          <p style={{ fontSize: '0.825rem', color: 'var(--mrv-secondary)', marginTop: '0.2rem' }}>
             Safely delete demo submissions and uploaded demo files. Ordinary user submissions are preserved.
           </p>
           {cleanupMessage && (
-            <div style={{ fontSize: '0.825rem', color: '#34d399', marginTop: '0.35rem' }}>
+            <div style={{ fontSize: '0.825rem', color: 'var(--mrv-emerald)', marginTop: '0.35rem' }}>
               {cleanupMessage}
             </div>
           )}
@@ -585,7 +598,7 @@ export default function DemoScenariosPage() {
             </button>
           ) : (
             <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.8rem', color: '#fca5a5' }}>Delete all demo records?</span>
+              <span style={{ fontSize: '0.8rem', color: 'var(--mrv-red)' }}>Delete all demo records?</span>
               <button className="btn btn-reject btn-small" disabled={!!runningScenario} onClick={handleClearDemoSubmissions}>
                 {runningScenario === 'cleanup' ? 'Cleaning...' : 'Confirm Delete'}
               </button>

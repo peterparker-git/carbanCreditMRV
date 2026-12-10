@@ -35,17 +35,19 @@ export default function Navbar() {
   return (
     <nav className="app-navbar">
       <div className="navbar-brand">
-        <span className="navbar-title">MRV Carbon Credit</span>
+        <span className="brand-mark" aria-hidden="true">C</span><span className="navbar-title">MRV Carbon Credit</span>
       </div>
 
       <div className="navbar-links">
         {navItems.map((item) => (
           <button
             key={item.path}
+            title={item.label}
+            aria-label={item.label}
             className={`navbar-link ${location.pathname === item.path || location.pathname.startsWith(item.path + '/') ? 'active' : ''}`}
             onClick={() => navigate(item.path)}
           >
-            {item.label}
+            <span className="nav-symbol" aria-hidden="true">{item.label === 'Dashboard' ? '▦' : item.label === 'Demo Scenarios' ? '◇' : '≡'}</span><span className="nav-label">{item.label}</span>
           </button>
         ))}
       </div>

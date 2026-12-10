@@ -1,4 +1,6 @@
+import { RecordsTable, GeospatialSummary } from '../components/MrvRecords.jsx';
 import React, { useState, useEffect } from 'react';
+import { LoadingSkeleton, MetricCard } from '../components/DashboardShell.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
@@ -161,7 +163,8 @@ export default function AdminDashboard() {
   }, []);
 
   return (
-    <div>
+    <div className="dashboard-page">
+      <div className="kpi-grid" aria-label="Loaded record summary"><MetricCard label="Total projects" value={adminProjects.length} tone="neutral" loading={adminLoading} /><MetricCard label="Published" value={adminProjects.filter(record => record.status === 'published').length} tone="emerald" loading={adminLoading} /><MetricCard label="Drafts" value={adminProjects.filter(record => record.status === 'draft').length} tone="amber" loading={adminLoading} /><MetricCard label="Closed" value={adminProjects.filter(record => record.status === 'closed').length} tone="neutral" loading={adminLoading} /></div>
       {/* Backend & DB Health Bar */}
       <section className="status-section">
         <div className="status-row">
@@ -183,7 +186,7 @@ export default function AdminDashboard() {
       {/* Admin Project Creation Form */}
       <section className="section-box">
         <div className="section-header">
-          <h2 className="section-title">Create Environmental Project Folder</h2>
+          <h2 className="section-title">Create a project</h2>
         </div>
 
         <form
@@ -192,8 +195,8 @@ export default function AdminDashboard() {
             e.preventDefault();
             handleCreateProject('draft');
           }}
-        >
-          <div className="form-group">
+         aria-busy={adminSubmitting}>
+          <fieldset className="report-section"><legend>Project details</legend><div className="form-group">
             <label className="label" htmlFor="admin-name">
               Project Name <span className="required">*</span>
             </label>
@@ -233,9 +236,9 @@ export default function AdminDashboard() {
               onChange={(e) => setAdminForm({ ...adminForm, location: e.target.value })}
               disabled={adminSubmitting}
             />
-          </div>
+          </div></fieldset>
 
-          <div className="form-row">
+          <fieldset className="report-section"><legend>Reference coordinates</legend><div className="form-row">
             <div className="form-group">
               <label className="label" htmlFor="admin-lat">Latitude (-90 to 90)</label>
               <input
@@ -262,9 +265,9 @@ export default function AdminDashboard() {
                 disabled={adminSubmitting}
               />
             </div>
-          </div>
+          </div></fieldset>
 
-          <div className="form-group">
+          <fieldset className="report-section"><legend>Reporting requirements</legend><div className="form-group">
             <label className="label" htmlFor="admin-eligibility">
               Eligibility Requirements (One per line)
             </label>
@@ -290,9 +293,9 @@ export default function AdminDashboard() {
               onChange={(e) => setAdminForm({ ...adminForm, requiredEvidence: e.target.value })}
               disabled={adminSubmitting}
             />
-          </div>
+          </div></fieldset>
 
-          <div className="form-group">
+          <fieldset className="report-section"><legend>Boundary geometry</legend><div className="form-group">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem', flexWrap: 'wrap', gap: '0.5rem' }}>
               <label className="label" htmlFor="admin-boundary" style={{ marginBottom: 0 }}>
                 Project Boundary (GeoJSON Polygon, coordinates [longitude, latitude])
@@ -349,16 +352,16 @@ export default function AdminDashboard() {
               onChange={(e) => setAdminForm({ ...adminForm, boundaryJson: e.target.value })}
               disabled={adminSubmitting}
             />
-            <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.25rem' }}>
+            <div style={{ fontSize: '0.75rem', color: 'var(--mrv-secondary)', marginTop: '0.25rem' }}>
               Note: GeoJSON positions require <code>[longitude, latitude]</code> format. The first and last coordinate pair must match to close the linear ring.
             </div>
-          </div>
+          </div></fieldset>
 
           {adminFormError && (
-            <div className="alert-message alert-error">{adminFormError}</div>
+            <div role="alert" className="alert-message alert-error">{adminFormError}</div>
           )}
           {adminFormSuccess && (
-            <div className="alert-message alert-success">{adminFormSuccess}</div>
+            <div role="status" className="alert-message alert-success">{adminFormSuccess}</div>
           )}
 
           <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
@@ -386,7 +389,7 @@ export default function AdminDashboard() {
       <section className="section-box">
         <div className="section-header">
           <h2 className="section-title">
-            All Project Folders ({adminProjects.length})
+            Project registry (<span className="numeric">{adminProjects.length}</span>)
           </h2>
           <button
             className="btn btn-secondary btn-small"
@@ -398,25 +401,25 @@ export default function AdminDashboard() {
         </div>
 
         {adminLoading && (
-          <div className="state-message">Loading all projects...</div>
+          <LoadingSkeleton label="Loading all projects" />
         )}
 
         {adminError && (
-          <div className="alert-message alert-error">{adminError}</div>
+          <div role="alert" className="alert-message alert-error">{adminError}</div>
         )}
 
         {!adminLoading && !adminError && adminProjects.length === 0 && (
-          <div className="state-message">No projects found. Create one above.</div>
+          <div className="state-message">No projects yet. Create your first restoration project using the form above.</div>
         )}
 
         {!adminLoading && !adminError && adminProjects.length > 0 && (
-          <div className="projects-list">
+          <div className="record-collection"><RecordsTable records={adminProjects} kind="project" label="Project register" /><div className="projects-list">
             {adminProjects.map((proj) => (
               <div key={proj._id} className="project-card">
                 <div className="project-top">
                   <div>
                     <h3 className="project-name">{proj.name}</h3>
-                    <div style={{ fontSize: '0.875rem', color: '#94a3b8', marginTop: '0.2rem' }}>
+                    <div style={{ fontSize: '0.875rem', color: 'var(--mrv-secondary)', marginTop: '0.2rem' }}>
                       📍 {proj.location}
                     </div>
                   </div>
@@ -443,6 +446,7 @@ export default function AdminDashboard() {
                   </div>
                 </div>
 
+                <GeospatialSummary project={proj} />
                 {proj.description && (
                   <p className="project-desc">{proj.description}</p>
                 )}
@@ -458,15 +462,15 @@ export default function AdminDashboard() {
                     <strong>Boundary:</strong> {proj.boundary?.coordinates ? `✓ GeoJSON Polygon (v${proj.boundaryVersion || 1})` : '— None'}
                   </span>
                   <span className="meta-item">
-                    <strong>Created:</strong> {new Date(proj.createdAt).toLocaleDateString()}
+                    <strong>Created:</strong> <span className="numeric">{new Date(proj.createdAt).toLocaleDateString()}</span>
                   </span>
                   <span className="meta-item">
-                    <strong>ID:</strong> {proj._id}
+                    <strong>ID:</strong> <span className="numeric">{proj._id}</span>
                   </span>
                 </div>
               </div>
             ))}
-          </div>
+          </div></div>
         )}
       </section>
     </div>

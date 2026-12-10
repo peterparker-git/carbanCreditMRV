@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
+import { LoadingSkeleton } from '../components/DashboardShell.jsx';
+import '../login.css';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const DEMO_ACCOUNTS = [
@@ -19,9 +21,7 @@ export default function LoginPage() {
 
   if (loading) {
     return (
-      <div className="login-container">
-        <div className="state-message">Checking authentication...</div>
-      </div>
+      <div className="mrv-workspace login-workspace login-loading"><div className="login-card"><LoadingSkeleton label="Checking authentication" /></div></div>
     );
   }
 
@@ -69,18 +69,32 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="login-container">
+    <div className="mrv-workspace login-workspace">
+      <header className="login-context"><a className="login-brand" href="/login" aria-label="Carbon Credit MRV sign in"><span aria-hidden="true" className="login-brand-mark">C</span><span>Carbon Credit MRV</span></a><span className="login-demo-label">Demonstration workspace</span></header>
+      <main className="login-layout">
+        <section className="login-overview" aria-labelledby="login-overview-title">
+          <p className="login-eyebrow">Evidence-led climate action</p>
+          <h1 id="login-overview-title">From field evidence<br />to informed review.</h1>
+          <p className="login-intro">A shared workspace for restoration projects, geospatial evidence, and NGO verification.</p>
+          <ol className="login-workflow" aria-label="MRV workflow">
+            <li><span className="login-stage-label">Measurement</span><h2>Capture field evidence</h2><p>Document restoration activity with photos and coordinates.</p></li>
+            <li><span className="login-stage-label">Reporting</span><h2>Keep the record together</h2><p>Connect each submission to its project and boundary.</p></li>
+            <li><span className="login-stage-label">Verification</span><h2>Support a human decision</h2><p>Review evidence and record approval or a field review request.</p></li>
+          </ol>
+        </section>
+        <section className="login-form-panel" aria-labelledby="sign-in-title">
       <div className="login-card">
         <div className="login-header">
-          <h1 className="login-title">MRV Carbon Credit</h1>
-          <p className="login-subtitle">AI-Assisted Blockchain Framework for MRV-Based Carbon Credit Issuance</p>
+          <p className="login-eyebrow">Your project workspace</p><h2 id="sign-in-title" className="login-title">Sign in</h2>
+          <p className="login-subtitle">Enter your account details to continue.</p>
         </div>
 
-        <form className="form" onSubmit={handleSubmit}>
+        <form className="form" onSubmit={handleSubmit} aria-busy={submitting}>
           <div className="form-group">
             <label className="label" htmlFor="login-email">Email</label>
             <input
               id="login-email"
+              aria-describedby={error ? 'login-error' : undefined}
               type="email"
               className="input"
               placeholder="you@example.com"
@@ -95,6 +109,7 @@ export default function LoginPage() {
             <label className="label" htmlFor="login-password">Password</label>
             <input
               id="login-password"
+              aria-describedby={error ? 'login-error' : undefined}
               type="password"
               className="input"
               placeholder="••••••••"
@@ -106,7 +121,7 @@ export default function LoginPage() {
           </div>
 
           {error && (
-            <div className="alert-message alert-error">{error}</div>
+            <div id="login-error" role="alert" className="alert-message alert-error">{error}</div>
           )}
 
           <button type="submit" className="btn login-btn" disabled={submitting}>
@@ -115,7 +130,7 @@ export default function LoginPage() {
         </form>
 
         <div className="demo-accounts-section">
-          <div className="demo-accounts-label">Demo Accounts</div>
+          <h3 className="demo-accounts-label">Explore a demo account</h3>
           <div className="demo-accounts-grid">
             {DEMO_ACCOUNTS.map((account) => (
               <button
@@ -124,15 +139,17 @@ export default function LoginPage() {
                 onClick={() => handleDemoLogin(account)}
                 disabled={submitting}
               >
-                {account.label}
+                <span className="demo-role-name">{account.label}<span aria-hidden="true">→</span></span><span className="demo-role-description">{account.label === 'Admin' ? 'Manage projects' : account.label === 'NGO' ? 'Review evidence' : 'Submit field reports'}</span>
               </button>
             ))}
           </div>
           <div className="demo-accounts-hint">
-            Click a button above to sign in instantly with a demo account.
+            Choose a role to explore the demonstration workspace.
           </div>
         </div>
       </div>
+        </section>
+      </main>
     </div>
   );
 }

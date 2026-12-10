@@ -1,4 +1,6 @@
+import { RecordsTable, GeospatialSummary } from '../components/MrvRecords.jsx';
 import React, { useState, useEffect } from 'react';
+import { LoadingSkeleton, MetricCard } from '../components/DashboardShell.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
@@ -183,7 +185,14 @@ export default function ContributorDashboard() {
   }, []);
 
   return (
-    <div>
+    <div className="dashboard-page contributor-page">
+      <div className="kpi-grid" aria-label="Contribution summary">
+        <MetricCard label="Published projects" value={publicProjects.length} loading={publicLoading} tone="cobalt" />
+        <MetricCard label="Selected-project submissions" value={selectedProject ? submissions.length : '—'} loading={submissionsLoading} />
+        <MetricCard label="Selected-project pending" value={selectedProject ? submissions.filter(s => s.reviewStatus === 'pending').length : '—'} loading={submissionsLoading} tone="amber" />
+        <MetricCard label="Selected-project approved" value={selectedProject ? submissions.filter(s => s.reviewStatus === 'approved').length : '—'} loading={submissionsLoading} tone="emerald" />
+      </div>
+      {!selectedProject && <p className="scope-hint">Select a project to see its submission counts.</p>}
       {selectedProject ? (
         // Selected Project Detail & Submission Flow
         <div className="detail-view">
@@ -201,24 +210,25 @@ export default function ContributorDashboard() {
             <span className="badge badge-published">● Published Project</span>
           </div>
 
-          <h2 style={{ fontSize: '1.3rem', color: '#f8fafc', marginBottom: '0.4rem' }}>
+          <h2 style={{ fontSize: '1.3rem', color: 'var(--mrv-text)', marginBottom: '0.4rem' }}>
             {selectedProject.name}
           </h2>
-          <div style={{ fontSize: '0.9rem', color: '#94a3b8', marginBottom: '1rem' }}>
+          <div style={{ fontSize: '0.9rem', color: 'var(--mrv-secondary)', marginBottom: '1rem' }}>
             📍 {selectedProject.location}{' '}
             {selectedProject.latitude !== null && selectedProject.longitude !== null && (
-              <span>({selectedProject.latitude}, {selectedProject.longitude})</span>
+              <span className="numeric">({selectedProject.latitude}, {selectedProject.longitude})</span>
             )}
           </div>
 
           {selectedProject.description && (
-            <p style={{ fontSize: '0.95rem', color: '#cbd5e1', marginBottom: '1.25rem', lineHeight: '1.5' }}>
+            <p style={{ fontSize: '0.95rem', color: 'var(--mrv-secondary)', marginBottom: '1.25rem', lineHeight: '1.5' }}>
               {selectedProject.description}
             </p>
           )}
 
+          <GeospatialSummary project={selectedProject} />
           {/* Boundary Status */}
-          <div className="info-note" style={{ marginBottom: '1.25rem' }}>
+          <div className="info-note numeric" style={{ marginBottom: '1.25rem' }}>
             <strong>Boundary Status:</strong>{' '}
             {selectedProject.boundary?.coordinates
               ? `GeoJSON Polygon defined (v${selectedProject.boundaryVersion || 1})`
@@ -235,7 +245,7 @@ export default function ContributorDashboard() {
                 ))}
               </div>
             ) : (
-              <span style={{ fontSize: '0.85rem', color: '#64748b' }}>None specified</span>
+              <span style={{ fontSize: '0.85rem', color: 'var(--mrv-secondary)' }}>None specified</span>
             )}
           </div>
 
@@ -249,14 +259,14 @@ export default function ContributorDashboard() {
                 ))}
               </div>
             ) : (
-              <span style={{ fontSize: '0.85rem', color: '#64748b' }}>None specified</span>
+              <span style={{ fontSize: '0.85rem', color: 'var(--mrv-secondary)' }}>None specified</span>
             )}
           </div>
 
           <hr style={{ borderColor: 'var(--card-border)', margin: '1.5rem 0' }} />
 
           {/* Contributor Submission Form */}
-          <h3 style={{ fontSize: '1.1rem', color: '#f8fafc', marginBottom: '0.75rem' }}>
+          <h3 style={{ fontSize: '1.1rem', color: 'var(--mrv-text)', marginBottom: '0.75rem' }}>
             Submit Activity Evidence
           </h3>
 
@@ -264,8 +274,8 @@ export default function ContributorDashboard() {
             Upload evidence photos (JPEG, PNG, WebP up to 5 MB each, max 5 images). Submissions are recorded and queued for NGO review.
           </p>
 
-          <form className="form" onSubmit={handleSubmitEvidence}>
-            <div className="form-group">
+          <form className="form" onSubmit={handleSubmitEvidence} aria-busy={submittingEvidence}>
+            <fieldset className="report-section"><legend>Activity report</legend><div className="form-group">
               <label className="label" htmlFor="activityDescription">
                 Activity Description <span className="required">*</span>
               </label>
@@ -277,9 +287,9 @@ export default function ContributorDashboard() {
                 onChange={(e) => setSubForm({ ...subForm, activityDescription: e.target.value })}
                 disabled={submittingEvidence}
               />
-            </div>
+            </div></fieldset>
 
-            <div className="form-row">
+            <fieldset className="report-section"><legend>Captured coordinates</legend><div className="form-row">
               <div className="form-group">
                 <label className="label" htmlFor="capturedLatitude">
                   Captured Latitude (-90 to 90) <span className="required">*</span>
@@ -313,11 +323,11 @@ export default function ContributorDashboard() {
                   required
                 />
               </div>
-            </div>
+            </div></fieldset>
 
             {/* Image Upload Input & Previews */}
-            <div className="form-group">
-              <label className="label">
+            <fieldset className="report-section"><legend>Evidence attachments</legend><div className="form-group">
+              <label className="label" htmlFor="evidenceImagesInput">
                 Attach Evidence Photos (Max 5 images, up to 5 MB each)
               </label>
               <div className="file-upload-box">
@@ -330,7 +340,7 @@ export default function ContributorDashboard() {
                   className="file-input"
                   disabled={submittingEvidence || selectedImages.length >= 5}
                 />
-                <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+                <div style={{ fontSize: '0.8rem', color: 'var(--mrv-secondary)' }}>
                   Supported formats: JPEG, PNG, WebP. Selected: {selectedImages.length}/5
                 </div>
 
@@ -358,14 +368,14 @@ export default function ContributorDashboard() {
                   </div>
                 )}
               </div>
-            </div>
+            </div></fieldset>
 
             {subFormError && (
-              <div className="alert-message alert-error">{subFormError}</div>
+              <div role="alert" className="alert-message alert-error">{subFormError}</div>
             )}
 
             {subFormSuccess && (
-              <div className="alert-message alert-success">{subFormSuccess}</div>
+              <div role="status" className="alert-message alert-success">{subFormSuccess}</div>
             )}
 
             <div>
@@ -382,16 +392,16 @@ export default function ContributorDashboard() {
           <hr style={{ borderColor: 'var(--card-border)', margin: '1.5rem 0' }} />
 
           {/* Submissions on this project */}
-          <h3 style={{ fontSize: '1.1rem', color: '#f8fafc', marginBottom: '0.75rem' }}>
+          <h3 style={{ fontSize: '1.1rem', color: 'var(--mrv-text)', marginBottom: '0.75rem' }}>
             Existing Submissions for this Project ({submissions.length})
           </h3>
 
           {submissionsLoading && (
-            <div className="state-message">Loading submissions...</div>
+            <LoadingSkeleton label="Loading project submissions" />
           )}
 
           {submissionsError && (
-            <div className="alert-message alert-error">{submissionsError}</div>
+            <div role="alert" className="alert-message alert-error">{submissionsError}</div>
           )}
 
           {!submissionsLoading && !submissionsError && submissions.length === 0 && (
@@ -401,11 +411,11 @@ export default function ContributorDashboard() {
           )}
 
           {!submissionsLoading && !submissionsError && submissions.length > 0 && (
-            <div>
+            <div className="record-collection"><RecordsTable records={submissions} projectName={selectedProject.name} label="Selected-project submission register" />
               {submissions.map((sub) => (
                 <div key={sub._id} className="submission-item">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <span style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.95rem' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--mrv-text)', fontSize: '0.95rem' }}>
                       {sub.contributorId ? `👤 ${sub.contributorId}` : '👤 Anonymous Contributor'}
                     </span>
                     <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
@@ -428,7 +438,7 @@ export default function ContributorDashboard() {
                           ✓ Inside Boundary
                         </span>
                       ) : sub.locationCheckStatus === 'outside' ? (
-                        <span className="badge" style={{ background: '#78350f', color: '#fbbf24', border: '1px solid #d97706' }} title="Coordinates fall outside project boundary polygon">
+                        <span className="badge" style={{ background: 'var(--mrv-amber-soft)', color: 'var(--mrv-amber)', border: '1px solid var(--mrv-border)' }} title="Coordinates fall outside project boundary polygon">
                           ⚠ Outside Boundary
                         </span>
                       ) : (
@@ -439,15 +449,20 @@ export default function ContributorDashboard() {
                     </div>
                   </div>
 
-                  <p style={{ fontSize: '0.9rem', color: '#cbd5e1', lineHeight: '1.4' }}>
+                  <p style={{ fontSize: '0.9rem', color: 'var(--mrv-secondary)', lineHeight: '1.4' }}>
                     {sub.activityDescription}
                   </p>
 
+                  <div className="mrv-stages" aria-label="MRV stages">
+                    <span className="stage stage-measurement"><strong>Measurement</strong><span>{sub.locationCheckStatus || 'not_checked'}</span></span>
+                    <span className="stage stage-reporting"><strong>Reporting</strong><span>Submitted</span></span>
+                    <span className={`stage stage-${sub.reviewStatus || 'pending'}`}><strong>Verification</strong><span>{sub.reviewStatus || 'pending'}</span></span>
+                  </div>
                   {/* Review History Notes */}
                   {sub.reviewedAt && (
                     <div className="review-history-box">
                       <div>
-                        <strong>Review Decision:</strong> <span style={{ textTransform: 'capitalize' }}>{sub.reviewStatus}</span> by {sub.reviewedBy || 'NGO Reviewer'} on {new Date(sub.reviewedAt).toLocaleString()}
+                        <strong>Review Decision:</strong> <span style={{ textTransform: 'capitalize' }}>{sub.reviewStatus}</span> by {sub.reviewedBy || 'NGO Reviewer'} on <span className="numeric">{new Date(sub.reviewedAt).toLocaleString()}</span>
                       </div>
                       {sub.reviewNote && (
                         <div>
@@ -488,7 +503,7 @@ export default function ContributorDashboard() {
                     </div>
                   )}
 
-                  <div className="submission-meta">
+                  <div className="submission-meta numeric">
                     <span>
                       <strong>Coordinates:</strong>{' '}
                       {sub.capturedLatitude !== null && sub.capturedLongitude !== null
@@ -497,7 +512,7 @@ export default function ContributorDashboard() {
                       {sub.locationBoundaryVersion ? ` (Boundary v${sub.locationBoundaryVersion})` : ''}
                     </span>
                     <span>
-                      <strong>Date:</strong> {new Date(sub.createdAt).toLocaleString()}
+                      <strong>Date:</strong> <span className="numeric">{new Date(sub.createdAt).toLocaleString()}</span>
                     </span>
                     <span>
                       <strong>ID:</strong> {sub._id}
@@ -524,21 +539,21 @@ export default function ContributorDashboard() {
             </button>
           </div>
 
-          <p style={{ fontSize: '0.9rem', color: '#94a3b8', marginBottom: '1.25rem' }}>
+          <p style={{ fontSize: '0.9rem', color: 'var(--mrv-secondary)', marginBottom: '1.25rem' }}>
             Select a published project folder below to view eligibility details and submit field evidence records with photos.
           </p>
 
           {publicLoading && (
-            <div className="state-message">Loading published projects...</div>
+            <LoadingSkeleton label="Loading published projects" />
           )}
 
           {publicError && (
-            <div className="alert-message alert-error">{publicError}</div>
+            <div role="alert" className="alert-message alert-error">{publicError}</div>
           )}
 
           {!publicLoading && !publicError && publicProjects.length === 0 && (
             <div className="state-message">
-              No published projects available yet. An authorized Admin must publish a project first.
+              No published projects yet. Projects will appear here when an Admin publishes them. Use Refresh List to check again.
             </div>
           )}
 
@@ -549,7 +564,7 @@ export default function ContributorDashboard() {
                   <div className="project-top">
                     <div>
                       <h3 className="project-name">{proj.name}</h3>
-                      <div style={{ fontSize: '0.875rem', color: '#94a3b8', marginTop: '0.2rem' }}>
+                      <div style={{ fontSize: '0.875rem', color: 'var(--mrv-secondary)', marginTop: '0.2rem' }}>
                         📍 {proj.location}
                       </div>
                     </div>
@@ -591,7 +606,7 @@ export default function ContributorDashboard() {
                     </span>
                     <span className="meta-item">
                       <strong>Created:</strong>{' '}
-                      {new Date(proj.createdAt).toLocaleDateString()}
+                      <span className="numeric">{new Date(proj.createdAt).toLocaleDateString()}</span>
                     </span>
                   </div>
 

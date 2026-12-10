@@ -3,6 +3,8 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import Navbar from './components/Navbar.jsx';
+import DashboardShell from './components/DashboardShell.jsx';
+import './workspace.css';
 import LoginPage from './pages/LoginPage.jsx';
 import AdminDashboard from './pages/AdminDashboard.jsx';
 import NgoDashboard from './pages/NgoDashboard.jsx';
@@ -11,6 +13,9 @@ import DemoScenariosPage from './pages/DemoScenariosPage.jsx';
 
 function Layout({ children }) {
   const { user } = useAuth();
+  if (user && ['ADMIN', 'NGO', 'CONTRIBUTOR'].includes(user.role)) {
+    return <DashboardShell user={user} navigation={<Navbar />}>{children}</DashboardShell>;
+  }
   return (
     <div className="container">
       <header className="header">

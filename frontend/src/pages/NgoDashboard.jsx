@@ -1,4 +1,6 @@
+import { RecordsTable } from '../components/MrvRecords.jsx';
 import React, { useState, useEffect } from 'react';
+import { LoadingSkeleton, MetricCard } from '../components/DashboardShell.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
@@ -82,40 +84,46 @@ export default function NgoDashboard() {
   });
 
   return (
-    <div>
+    <div className="dashboard-page">
+      <div className="kpi-grid" aria-label="Loaded record summary"><MetricCard label="Total submissions" value={allSubmissions.length} tone="neutral" loading={allSubmissionsLoading} /><MetricCard label="Pending review" value={allSubmissions.filter(record => record.reviewStatus === 'pending').length} tone="amber" loading={allSubmissionsLoading} /><MetricCard label="Approved" value={allSubmissions.filter(record => record.reviewStatus === 'approved').length} tone="emerald" loading={allSubmissionsLoading} /><MetricCard label="Field review" value={allSubmissions.filter(record => record.reviewStatus === 'field_review').length} tone="cobalt" loading={allSubmissionsLoading} /></div>
       <div className="info-note" style={{ marginBottom: '1.25rem' }}>
         <strong>NGO Review Dashboard:</strong> Human reviewer interface to audit contributor evidence, inspect field photos, and record approval, rejection, or field verification decisions. (Demonstration prototype mode).
       </div>
 
       {/* Filter & Action Bar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
+      <div className="review-filter-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
         <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
           <button
             className={`btn btn-small ${reviewFilter === 'all' ? '' : 'btn-secondary'}`}
+            aria-pressed={reviewFilter === 'all'}
             onClick={() => setReviewFilter('all')}
           >
             All ({allSubmissions.length})
           </button>
           <button
             className={`btn btn-small ${reviewFilter === 'pending' ? '' : 'btn-secondary'}`}
+            aria-pressed={reviewFilter === 'pending'}
             onClick={() => setReviewFilter('pending')}
           >
             Pending ({allSubmissions.filter((s) => s.reviewStatus === 'pending').length})
           </button>
           <button
             className={`btn btn-small ${reviewFilter === 'field_review' ? '' : 'btn-secondary'}`}
+            aria-pressed={reviewFilter === 'field_review'}
             onClick={() => setReviewFilter('field_review')}
           >
             Field Review ({allSubmissions.filter((s) => s.reviewStatus === 'field_review').length})
           </button>
           <button
             className={`btn btn-small ${reviewFilter === 'approved' ? '' : 'btn-secondary'}`}
+            aria-pressed={reviewFilter === 'approved'}
             onClick={() => setReviewFilter('approved')}
           >
             Approved ({allSubmissions.filter((s) => s.reviewStatus === 'approved').length})
           </button>
           <button
             className={`btn btn-small ${reviewFilter === 'rejected' ? '' : 'btn-secondary'}`}
+            aria-pressed={reviewFilter === 'rejected'}
             onClick={() => setReviewFilter('rejected')}
           >
             Rejected ({allSubmissions.filter((s) => s.reviewStatus === 'rejected').length})
@@ -132,46 +140,46 @@ export default function NgoDashboard() {
       </div>
 
       {reviewActionError && (
-        <div className="alert-message alert-error" style={{ marginBottom: '1rem' }}>
+        <div role="alert" className="alert-message alert-error" style={{ marginBottom: '1rem' }}>
           {reviewActionError}
         </div>
       )}
 
       {reviewActionSuccess && (
-        <div className="alert-message alert-success" style={{ marginBottom: '1rem' }}>
+        <div role="status" className="alert-message alert-success" style={{ marginBottom: '1rem' }}>
           {reviewActionSuccess}
         </div>
       )}
 
       {allSubmissionsLoading && (
-        <div className="state-message">Loading submissions for review...</div>
+        <LoadingSkeleton label="Loading submissions for review" />
       )}
 
       {allSubmissionsError && (
-        <div className="alert-message alert-error">{allSubmissionsError}</div>
+        <div role="alert" className="alert-message alert-error">{allSubmissionsError}</div>
       )}
 
       {!allSubmissionsLoading && !allSubmissionsError && filteredSubmissions.length === 0 && (
         <div className="state-message">
-          No submissions found for the selected filter "{reviewFilter}".
+          No evidence records match the selected filter "{reviewFilter}".
         </div>
       )}
 
       {!allSubmissionsLoading && !allSubmissionsError && filteredSubmissions.length > 0 && (
-        <div className="projects-list">
+        <div className="record-collection"><RecordsTable records={filteredSubmissions} label="Evidence review register" /><div className="projects-list">
           {filteredSubmissions.map((sub) => (
             <div key={sub._id} className="project-card">
               {/* Header */}
               <div className="project-top">
                 <div>
-                  <div style={{ fontSize: '0.8rem', color: '#38bdf8', fontWeight: 600 }}>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--mrv-cobalt)', fontWeight: 600 }}>
                     📁 Project: {sub.projectId?.name || 'Unknown Project'}
                   </div>
                   <h3 className="project-name" style={{ fontSize: '1rem', marginTop: '0.2rem' }}>
                     {sub.contributorId ? `👤 ${sub.contributorId}` : '👤 Anonymous Contributor'}
                   </h3>
-                  <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
-                    Submitted on {new Date(sub.createdAt).toLocaleString()}
+                  <div style={{ fontSize: '0.8rem', color: 'var(--mrv-secondary)' }}>
+                    Submitted on <span className="numeric">{new Date(sub.createdAt).toLocaleString()}</span>
                   </div>
                 </div>
 
@@ -198,7 +206,7 @@ export default function NgoDashboard() {
                         ✓ Inside Boundary
                       </span>
                     ) : sub.locationCheckStatus === 'outside' ? (
-                      <span className="badge" style={{ fontSize: '0.75rem', background: '#78350f', color: '#fbbf24', border: '1px solid #d97706' }} title="Coordinates fall outside project boundary polygon">
+                      <span className="badge" style={{ fontSize: '0.75rem', background: 'var(--mrv-amber-soft)', color: 'var(--mrv-amber)', border: '1px solid var(--mrv-border)' }} title="Coordinates fall outside project boundary polygon">
                         ⚠ Outside Boundary
                       </span>
                     ) : (
@@ -210,23 +218,28 @@ export default function NgoDashboard() {
                 </div>
               </div>
 
+              <div className="mrv-stages" aria-label="MRV stages">
+                <span className="stage stage-measurement"><strong>Measurement</strong><span>{sub.locationCheckStatus || 'not_checked'}</span></span>
+                <span className="stage stage-reporting"><strong>Reporting</strong><span>Submitted</span></span>
+                <span className={`stage stage-verification stage-${sub.reviewStatus || 'pending'}`}><strong>Verification</strong><span>{sub.reviewStatus || 'pending'}</span></span>
+              </div>
               {/* Activity Description */}
-              <div style={{ background: '#090d16', padding: '0.75rem', borderRadius: '6px', border: '1px solid #1e293b' }}>
-                <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.2rem', fontWeight: 600 }}>
+              <div style={{ background: 'var(--mrv-muted)', padding: '0.75rem', borderRadius: '6px', border: '1px solid var(--mrv-border)' }}>
+                <div style={{ fontSize: '0.8rem', color: 'var(--mrv-secondary)', marginBottom: '0.2rem', fontWeight: 600 }}>
                   Activity Description:
                 </div>
-                <p style={{ fontSize: '0.9rem', color: '#f8fafc', lineHeight: '1.4' }}>
+                <p style={{ fontSize: '0.9rem', color: 'var(--mrv-text)', lineHeight: '1.4' }}>
                   {sub.activityDescription}
                 </p>
               </div>
 
               {/* Location coordinates */}
-              <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+              <div className="measurement-readout" style={{ fontSize: '0.8rem', color: 'var(--mrv-secondary)' }}>
                 <strong>Coordinates:</strong>{' '}
-                {sub.capturedLatitude !== null && sub.capturedLongitude !== null
+                <span className="numeric">{sub.capturedLatitude !== null && sub.capturedLongitude !== null
                   ? `${sub.capturedLatitude}, ${sub.capturedLongitude}`
                   : 'Not specified'}
-                {sub.locationBoundaryVersion ? ` (Boundary v${sub.locationBoundaryVersion})` : ''}
+                {sub.locationBoundaryVersion ? ` (Boundary v${sub.locationBoundaryVersion})` : ''}</span>
               </div>
 
               {/* Evidence Photos */}
@@ -264,7 +277,7 @@ export default function NgoDashboard() {
               {sub.reviewedAt && (
                 <div className="review-history-box">
                   <div>
-                    <strong>Review Record:</strong> Status set to <span style={{ textTransform: 'capitalize' }}>{sub.reviewStatus}</span> on {new Date(sub.reviewedAt).toLocaleString()}
+                    <strong>Review Record:</strong> Status set to <span style={{ textTransform: 'capitalize' }}>{sub.reviewStatus}</span> on <span className="numeric">{new Date(sub.reviewedAt).toLocaleString()}</span>
                   </div>
                   {sub.reviewNote && (
                     <div>
@@ -278,7 +291,7 @@ export default function NgoDashboard() {
               <div className="review-panel">
                 {sub.reviewStatus === 'pending' ? (
                   <>
-                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#f8fafc' }}>
+                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--mrv-text)' }}>
                       Review Decision Actions:
                     </div>
                     <div className="review-btn-group">
@@ -312,7 +325,7 @@ export default function NgoDashboard() {
                   </>
                 ) : sub.reviewStatus === 'field_review' ? (
                   <>
-                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#fde047' }}>
+                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--mrv-amber)' }}>
                       🔍 Field Verification Actions (Ground Audit Pending):
                     </div>
                     <div className="review-btn-group">
@@ -339,7 +352,7 @@ export default function NgoDashboard() {
                   // Finalized (Approved or Rejected)
                   <>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                      <span style={{ fontSize: '0.85rem', fontWeight: 600, color: sub.reviewStatus === 'approved' ? '#34d399' : '#f87171' }}>
+                      <span style={{ fontSize: '0.85rem', fontWeight: 600, color: sub.reviewStatus === 'approved' ? 'var(--mrv-emerald)' : 'var(--mrv-red)' }}>
                         {sub.reviewStatus === 'approved' ? '✓ Review Completed: Approved' : '✕ Review Completed: Rejected'}
                       </span>
                       <button
@@ -360,8 +373,8 @@ export default function NgoDashboard() {
                     </div>
 
                     {editingDecisionId === sub._id && (
-                      <div style={{ marginTop: '0.75rem', borderTop: '1px solid #334155', paddingTop: '0.75rem' }}>
-                        <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.5rem' }}>
+                      <div style={{ marginTop: '0.75rem', borderTop: '1px solid var(--mrv-border)', paddingTop: '0.75rem' }}>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--mrv-secondary)', marginBottom: '0.5rem' }}>
                           Modify review decision to:
                         </div>
                         <div className="review-btn-group">
@@ -402,7 +415,7 @@ export default function NgoDashboard() {
                 {/* Inline Decision Dialog */}
                 {activeActionDialog && activeActionDialog.id === sub._id && (
                   <div className="review-dialog">
-                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#f8fafc' }}>
+                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--mrv-text)' }}>
                       {activeActionDialog.type === 'approve' && 'Confirm Approval'}
                       {activeActionDialog.type === 'reject' && 'Specify Rejection Reason (Required)'}
                       {activeActionDialog.type === 'field_review' && 'Flag for In-Person Field Verification'}
@@ -461,7 +474,7 @@ export default function NgoDashboard() {
               </div>
             </div>
           ))}
-        </div>
+        </div></div>
       )}
     </div>
   );
